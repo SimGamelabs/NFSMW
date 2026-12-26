@@ -1,0 +1,6 @@
+*
+!.gitignore
+!README.md
+!setup.ps1
+!patches/
+!patches/*.patch
