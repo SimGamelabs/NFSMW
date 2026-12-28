@@ -1,3 +1,114 @@
+diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/ControlsChoice.java b/android/app/src/main/java/com/nfsmw/androidevolved/ControlsChoice.java
+new file mode 100644
+index 0000000..1f9b650
+--- /dev/null
++++ b/android/app/src/main/java/com/nfsmw/androidevolved/ControlsChoice.java
+@@ -0,0 +1,71 @@
++package com.nfsmw.androidevolved;
++
++import android.content.Context;
++import android.content.SharedPreferences;
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.util.Properties;
++
++/**
++ * The touch controls picked in the launcher's Controls tab. The game runs in its own process and is the
++ * only writer of touch_layouts_v1 (the player's saved layouts live there), so the launcher does not write
++ * that file: it leaves the choice in a small pending file that the game applies when it starts.
++ */
++final class ControlsChoice {
++    static final String STYLE = "style", TILT = "tilt.enabled", TILT_INVERT = "tilt.invert",
++            TILT_SENSITIVITY = "tilt.sensitivity";
++    static final String[] STYLES = {"sim", "classic", "xbox", "playstation"};
++    static final String[] STYLE_NAMES = {"SimGamelabs", "Classic", "Xbox", "PlayStation"};
++    static final String DEFAULT_STYLE = "sim";
++    private static final String PREFS = "touch_layouts_v1", PENDING = "controls_pending.properties";
++
++    private ControlsChoice() {}
++
++    private static Properties pending(Context context) {
++        Properties values = new Properties();
++        File file = new File(context.getFilesDir(), PENDING);
++        if (file.isFile()) try (InputStream in = new FileInputStream(file)) { values.load(in); }
++        catch (IOException ignored) {}
++        return values;
++    }
++
++    // MODE_MULTI_PROCESS: read again what the game process saved since this process last looked.
++    @SuppressWarnings("deprecation")
++    private static SharedPreferences saved(Context context) {
++        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE | Context.MODE_MULTI_PROCESS);
++    }
++
++    static String get(Context context, String key) {
++        String value = pending(context).getProperty(key);
++        if (value != null) return value;
++        SharedPreferences prefs = saved(context);
++        if (key.equals(STYLE)) return prefs.getString(STYLE, DEFAULT_STYLE);
++        if (key.equals(TILT_SENSITIVITY)) return String.valueOf(prefs.getFloat(key, 1f));
++        return String.valueOf(prefs.getBoolean(key, false));
++    }
++
++    static void set(Context context, String key, String value) {
++        Properties values = pending(context);
++        values.setProperty(key, value);
++        try (OutputStream out = new FileOutputStream(new File(context.getFilesDir(), PENDING))) { values.store(out, null); }
++        catch (IOException ignored) {}
++    }
++
++    /** Game process only, before the controls are built. */
++    static void applyPending(Context context) {
++        Properties values = pending(context);
++        if (values.isEmpty()) return;
++        SharedPreferences.Editor edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
++        for (String key : values.stringPropertyNames()) {
++            String value = values.getProperty(key);
++            if (key.equals(STYLE)) edit.putString(key, value);
++            else if (key.equals(TILT_SENSITIVITY)) edit.putFloat(key, Float.parseFloat(value));
++            else edit.putBoolean(key, Boolean.parseBoolean(value));
++        }
++        if (edit.commit()) new File(context.getFilesDir(), PENDING).delete();
++    }
++}
+diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/GameActivity.java b/android/app/src/main/java/com/nfsmw/androidevolved/GameActivity.java
+index f5aac64..8773a7b 100644
+--- a/android/app/src/main/java/com/nfsmw/androidevolved/GameActivity.java
++++ b/android/app/src/main/java/com/nfsmw/androidevolved/GameActivity.java
+@@ -369,8 +369,8 @@ public final class GameActivity extends NativeActivity {
+         touchControls.invalidate();menu.replace(optionsScreen());
+     }
+     private GameMenu.Screen optionsScreen(){
+-        String[] styles={"classic","xbox","playstation"};
+-        String[] styleNames={tr("Clásico"),"Xbox","PlayStation"};
++        String[] styles=ControlsChoice.STYLES;
++        String[] styleNames={"SimGamelabs",tr("Clásico"),"Xbox","PlayStation"};
+         GameOptions.Option fps=GameOptions.find(GameOptions.FPS);
+         GameMenu.Screen screen=new GameMenu.Screen(tr("Controles"));
+         screen.add(tr("Editar controles")).activate=()->{menu.close();touchControls.startEditing();};
+@@ -406,8 +406,8 @@ public final class GameActivity extends NativeActivity {
+         language.left=()->stepLanguage(-1);language.right=()->stepLanguage(1);
+         GameMenu.Item style=screen.add(tr("Estilo de conducción"));
+         style.value=()->styleNames[indexOf(styles,touchControls.style())];
+-        style.left=()->touchControls.setStyle(styles[(indexOf(styles,touchControls.style())+2)%3]);
+-        style.right=()->touchControls.setStyle(styles[(indexOf(styles,touchControls.style())+1)%3]);
++        style.left=()->touchControls.setStyle(styles[(indexOf(styles,touchControls.style())+styles.length-1)%styles.length]);
++        style.right=()->touchControls.setStyle(styles[(indexOf(styles,touchControls.style())+1)%styles.length]);
+         if(tiltSensor!=null){
+             GameMenu.Item tilt=screen.add(tr("Conducción por inclinación"));
+             tilt.value=()->tr(tiltEnabled?"Sí":"No");
+@@ -656,6 +656,7 @@ public final class GameActivity extends NativeActivity {
+         inputManager=(android.hardware.input.InputManager)getSystemService(INPUT_SERVICE);
+         tiltSensors=(android.hardware.SensorManager)getSystemService(SENSOR_SERVICE);
+         tiltSensor=tiltSensors==null?null:tiltSensors.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
++        ControlsChoice.applyPending(this);   // what the launcher's Controls tab picked
+         android.content.SharedPreferences options=getSharedPreferences("touch_layouts_v1",MODE_PRIVATE);
+         tiltEnabled=options.getBoolean("tilt.enabled",false);tiltInvert=options.getBoolean("tilt.invert",false);
+         tiltSensitivity=options.getFloat("tilt.sensitivity",1);
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/GameOptions.java b/android/app/src/main/java/com/nfsmw/androidevolved/GameOptions.java
 index 6cc6bef..347a758 100644
 --- a/android/app/src/main/java/com/nfsmw/androidevolved/GameOptions.java
@@ -137,19 +248,31 @@ index 0000000..965fb37
 +    }
 +}
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
-index 3d17422..886ebdc 100644
+index 3d17422..14fa79d 100644
 --- a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
-@@ -69,30 +69,16 @@ public final class LauncherActivity extends Activity {
+@@ -61,38 +61,29 @@ public final class LauncherActivity extends Activity {
+         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
+                 View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN |
+                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+-        // No launcher menu. English launcher texts (only seen when files or access are missing), the game
+-        // in the language the builder baked in or the phone's (GameOptions.language), no language picker,
+-        // update check or release notes; the game starts on its own once the files are readable.
++        // English until the player picks a language in Settings; the game's language follows the builder's
++        // choice or the phone's (GameOptions.language).
+         if (!Lang.chosen(this)) Lang.set(this, Lang.EN);
+         // Once: 120 FPS asked the system for 8.3 ms frames and the phone ran hot; 60 is the new default.
          if (!GameOptions.prefs(this).getBoolean("fps60_once", false))
              GameOptions.prefs(this).edit().putString(GameOptions.FPS, "60").putBoolean("fps60_once", true).apply();
++        if (saved != null) tab = saved.getInt("tab", 0);
          setContentView(buildScreen());
 +        // Intro once per cold start, not after rotation or recreation.
 +        if (saved == null) addContentView(new IntroView(this), new FrameLayout.LayoutParams(-1, -1));
      }
  
 -    private boolean accessAsked, launched;
--
++    private boolean accessAsked;
+ 
 -    /** Straight into the game: asks for file access once, then launches as soon as the files are there. */
 -    private boolean autoLaunch() {
 -        if (launched) return true;
@@ -164,8 +287,10 @@ index 3d17422..886ebdc 100644
 -        launch();
 -        finish();
 -        return true;
--    }
-+    private boolean accessAsked;
++    @Override protected void onSaveInstanceState(Bundle out) {
++        super.onSaveInstanceState(out);
++        out.putInt("tab", tab);
+     }
  
      @Override protected void onResume() {
          super.onResume();
@@ -175,22 +300,226 @@ index 3d17422..886ebdc 100644
          refresh();
          Diagnostics.acknowledgeCrashes(this);
      }
-@@ -124,12 +110,13 @@ public final class LauncherActivity extends Activity {
-         LinearLayout header = new LinearLayout(this);
-         header.setGravity(Gravity.CENTER_VERTICAL);
+@@ -104,78 +95,169 @@ public final class LauncherActivity extends Activity {
+ 
+     // ---- Screen ------------------------------------------------------------------------------------------
+ 
++    private static final String[] TABS = {"PLAY", "SETTINGS", "CONTROLS", "CREDITS"};
++    private final View[] pages = new View[TABS.length];
++    private final TextView[] tabButtons = new TextView[TABS.length];
++    private LinearLayout controlsList;
++    private int tab;
++
++    /** The SimGamelabs main menu: the tabs on the left, the chosen page on the right. */
+     private View buildScreen() {
+         FrameLayout screen = new FrameLayout(this);
+         screen.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+-                new int[] {0xFF0E0604, 0xFF2E0B05, 0xFF0E0604}));
++                new int[] {0xFF07090F, 0xFF1C0D08, 0xFF07090F}));
+         LinearLayout columns = new LinearLayout(this);
+-        columns.setPadding(dp(24), dp(10), dp(24), dp(10));
++        columns.setPadding(dp(20), dp(10), dp(20), dp(10));
+         screen.addView(columns, new FrameLayout.LayoutParams(-1, -1));
+ 
+-        // Left: logo, game files and JUGAR.
+-        LinearLayout left = new LinearLayout(this);
+-        left.setOrientation(LinearLayout.VERTICAL);
+-        left.setGravity(Gravity.CENTER_HORIZONTAL);
+-        ScrollView leftScroll = new ScrollView(this);
+-        leftScroll.setFillViewport(true);
+-        leftScroll.addView(left);
+-        columns.addView(leftScroll, new LinearLayout.LayoutParams(0, -1, 1.1f));
+-
+-        LinearLayout header = new LinearLayout(this);
+-        header.setGravity(Gravity.CENTER_VERTICAL);
++        LinearLayout rail = new LinearLayout(this);
++        rail.setOrientation(LinearLayout.VERTICAL);
++        ScrollView railScroll = new ScrollView(this);
++        railScroll.addView(rail);
++        columns.addView(railScroll, new LinearLayout.LayoutParams(dp(180), -1));
          ImageView logo = new ImageView(this);
 -        logo.setImageResource(R.drawable.icono);
+-        logo.setAdjustViewBounds(true);
+-        header.addView(logo, new LinearLayout.LayoutParams(dp(76), dp(76)));
+-        LinearLayout titles = new LinearLayout(this);
+-        titles.setOrientation(LinearLayout.VERTICAL);
+-        titles.setPadding(dp(14), 0, 0, 0);
+-        titles.addView(label("Need for Speed Most Wanted", 18, Color.WHITE, true));
+-        titles.addView(label(tr("PC · recompilado de forma nativa para Android"), 12, 0x99FFFFFF, false));
+-        header.addView(titles);
+-        left.addView(header, new LinearLayout.LayoutParams(-1, -2));
+-
+-        LinearLayout card = card();
+-        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
+-        cardParams.topMargin = dp(8);
+-        left.addView(card, cardParams);
+-        card.addView(label(tr("ARCHIVOS DEL JUEGO"), 12, ACCENT, true));
 +        logo.setImageResource(R.mipmap.ic_launcher);
-         logo.setAdjustViewBounds(true);
-         header.addView(logo, new LinearLayout.LayoutParams(dp(76), dp(76)));
-         LinearLayout titles = new LinearLayout(this);
-         titles.setOrientation(LinearLayout.VERTICAL);
-         titles.setPadding(dp(14), 0, 0, 0);
-+        titles.addView(label("SimGamelabs", 13, ACCENT, true));
-         titles.addView(label("Need for Speed Most Wanted", 18, Color.WHITE, true));
-         titles.addView(label(tr("PC · recompilado de forma nativa para Android"), 12, 0x99FFFFFF, false));
-         header.addView(titles);
-@@ -198,7 +185,7 @@ public final class LauncherActivity extends Activity {
++        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(56), dp(56));
++        rail.addView(logo, logoParams);
++        rail.addView(label("SimGamelabs", 16, ACCENT, true));
++        rail.addView(label("NFS Most Wanted", 12, 0x99FFFFFF, false));
++        for (int i = 0; i < TABS.length; i++) {
++            final int index = i;
++            TextView button = label(TABS[i], 15, Color.WHITE, true);
++            button.setPadding(dp(14), dp(11), dp(14), dp(11));
++            button.setClickable(true);
++            button.setOnClickListener(v -> showTab(index));
++            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
++            params.topMargin = dp(6);
++            rail.addView(button, params);
++            tabButtons[i] = button;
++        }
++
++        LinearLayout content = card();
++        LinearLayout.LayoutParams contentParams = new LinearLayout.LayoutParams(0, -1, 1f);
++        contentParams.leftMargin = dp(18);
++        columns.addView(content, contentParams);
++
++        LinearLayout playPage = page(content, 0);
++        playPage.addView(label("Need for Speed Most Wanted", 20, Color.WHITE, true));
++        playPage.addView(label(tr("PC · recompilado de forma nativa para Android"), 12, 0x99FFFFFF, false));
++        TextView files = label(tr("ARCHIVOS DEL JUEGO"), 12, ACCENT, true);
++        files.setPadding(0, dp(10), 0, 0);
++        playPage.addView(files);
+         status = label("", 13, 0xDDFFFFFF, false);
+         status.setPadding(0, dp(4), 0, dp(6));
+-        card.addView(status);
++        playPage.addView(status);
+         checksList = new LinearLayout(this);
+         checksList.setOrientation(LinearLayout.VERTICAL);
+-        card.addView(checksList);
+-
++        playPage.addView(checksList);
+         play = actionButton(tr("JUGAR"), true);
+         play.setOnClickListener(view -> play());
+         LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(-1, dp(54));
+-        playParams.topMargin = dp(8);
+-        left.addView(play, playParams);
+-
++        playParams.topMargin = dp(10);
++        playPage.addView(play, playParams);
+         access = actionButton(tr("Permitir acceso a memoria interna/nfsmw"), false);
+         access.setOnClickListener(view -> requestAccess());
+         LinearLayout.LayoutParams accessParams = new LinearLayout.LayoutParams(-1, dp(46));
+         accessParams.topMargin = dp(10);
+-        left.addView(access, accessParams);
+-
+-        // Right: options.
+-        LinearLayout right = card();
+-        LinearLayout.LayoutParams rightParams = new LinearLayout.LayoutParams(0, -1, 1f);
+-        rightParams.leftMargin = dp(24);
+-        columns.addView(right, rightParams);
+-        right.addView(label(tr("OPCIONES"), 12, ACCENT, true));
+-        TextView note = label(tr("Se aplican al pulsar JUGAR."), 12, 0x88FFFFFF, false);
+-        note.setPadding(0, dp(2), 0, dp(4));
+-        right.addView(note);
+-        ScrollView scroll = new ScrollView(this);
++        playPage.addView(access, accessParams);
++
++        LinearLayout settingsPage = page(content, 1);
++        settingsPage.addView(label(tr("Se aplican al pulsar JUGAR."), 12, 0x88FFFFFF, false));
+         optionsList = new LinearLayout(this);
+         optionsList.setOrientation(LinearLayout.VERTICAL);
+-        scroll.addView(optionsList);
+-        right.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
++        settingsPage.addView(optionsList);
++
++        LinearLayout controlsPage = page(content, 2);
++        controlsPage.addView(label("Move and resize buttons in the game: settings button > Edit controls.",
++                12, 0x88FFFFFF, false));
++        controlsList = new LinearLayout(this);
++        controlsList.setOrientation(LinearLayout.VERTICAL);
++        controlsPage.addView(controlsList);
++
++        buildCredits(page(content, 3));
++        showTab(tab);
+         return screen;
+     }
+ 
++    private LinearLayout page(LinearLayout content, int index) {
++        ScrollView scroll = new ScrollView(this);
++        LinearLayout page = new LinearLayout(this);
++        page.setOrientation(LinearLayout.VERTICAL);
++        scroll.addView(page);
++        content.addView(scroll, new LinearLayout.LayoutParams(-1, -1));
++        pages[index] = scroll;
++        return page;
++    }
++
++    private void showTab(int index) {
++        tab = index;
++        for (int i = 0; i < TABS.length; i++) {
++            pages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
++            GradientDrawable bg = new GradientDrawable();
++            bg.setColor(i == index ? ACCENT : 0x16FFFFFF);
++            bg.setCornerRadius(dp(10));
++            tabButtons[i].setBackground(bg);
++            tabButtons[i].setTextColor(i == index ? 0xFF1F0802 : Color.WHITE);
++            tabButtons[i].setSelected(i == index);
++        }
++    }
++
++    private void refreshControls() {
++        controlsList.removeAllViews();
++        String style = ControlsChoice.get(this, ControlsChoice.STYLE);
++        int current = 0;
++        for (int i = 0; i < ControlsChoice.STYLES.length; i++) if (ControlsChoice.STYLES[i].equals(style)) current = i;
++        final int checked = current;
++        controlsList.addView(optionRow("Touch layout", ControlsChoice.STYLE_NAMES[current], () ->
++                choose("Touch layout", ControlsChoice.STYLE_NAMES, checked,
++                        which -> ControlsChoice.set(this, ControlsChoice.STYLE, ControlsChoice.STYLES[which]))));
++        boolean tilt = Boolean.parseBoolean(ControlsChoice.get(this, ControlsChoice.TILT));
++        controlsList.addView(optionRow("Tilt steering", tilt ? "On" : "Off", () -> {
++            ControlsChoice.set(this, ControlsChoice.TILT, String.valueOf(!tilt));
++            refreshControls();
++        }));
++        if (tilt) {
++            boolean invert = Boolean.parseBoolean(ControlsChoice.get(this, ControlsChoice.TILT_INVERT));
++            controlsList.addView(optionRow("Invert tilt", invert ? "On" : "Off", () -> {
++                ControlsChoice.set(this, ControlsChoice.TILT_INVERT, String.valueOf(!invert));
++                refreshControls();
++            }));
++        }
++        for (GameOptions.Option option : GameOptions.ALL)
++            if (option.key.equals(GameOptions.GAMEPAD))
++                controlsList.addView(optionRow(tr(option.title), tr(option.label(GameOptions.get(this, option.key))), () -> chooseOption(option)));
++    }
++
++    private void choose(String title, String[] names, int checked, java.util.function.IntConsumer picked) {
++        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title)
++                .setSingleChoiceItems(names, checked, (dialog, which) -> {
++                    picked.accept(which);
++                    dialog.dismiss(); refreshControls();
++                }).setNegativeButton(tr("Cancelar"), null).show();
++    }
++
++    private void buildCredits(LinearLayout page) {
++        String[][] credits = {
++            {"SimGamelabs edition", "Sim / SimGamelabs: intro, main menu, graphics presets, SimGamelabs touch layout."},
++            {"Recompilation, Android runtime and launcher", "codepdbh / nfsmwpc-recompiled"},
++            {"Android port, touch overlay and builder", "gangg111 / nfsmw-android"},
++            {"Static recompiler", "pcrecomp (sp00nznet)"},
++            {"Direct3D 9 on Vulkan", "DXVK"},
++            {"Frame generator", "lsfg-vk (PancakeTAS), Android branch by FrankBarretta"},
++            {"Custom GPU drivers", "libadrenotools (bylaws)"},
++            {"Widescreen HUD", "WidescreenFixesPack (ThirteenAG), MIT"},
++            {"Fonts", "Saira and Pirata One, SIL Open Font License"},
++            {"Legal", "Need for Speed and Most Wanted belong to Electronic Arts Inc. Unofficial, non-commercial, "
++                    + "not affiliated with EA. Needs your own copy of the game."},
++        };
++        for (String[] credit : credits) {
++            TextView role = label(credit[0], 12, ACCENT, true);
++            role.setPadding(0, dp(10), 0, dp(1));
++            page.addView(role);
++            page.addView(label(credit[1], 14, Color.WHITE, false));
++        }
++    }
++
+     private boolean installingData;
+     private String dataError;
+ 
+@@ -198,7 +280,7 @@ public final class LauncherActivity extends Activity {
              } catch (Exception e) {
                  dataError = String.valueOf(e.getMessage());
              }
@@ -199,7 +528,12 @@ index 3d17422..886ebdc 100644
          }, "bundled-data").start();
          return true;
      }
-@@ -237,6 +224,7 @@ public final class LauncherActivity extends Activity {
+@@ -233,10 +315,12 @@ public final class LauncherActivity extends Activity {
+         play.setAlpha(ready ? 1f : .45f);
+         access.setVisibility(allowed ? View.GONE : View.VISIBLE);
+         refreshOptions();
++        refreshControls();
+     }
  
      private void refreshOptions() {
          optionsList.removeAllViews();
@@ -207,10 +541,24 @@ index 3d17422..886ebdc 100644
          GpuDrivers.Driver driver = GpuDrivers.selected(this);
          // Custom drivers (libadrenotools) exist only in the 64-bit build.
          if (android.os.Process.is64Bit())
-@@ -355,6 +343,21 @@ public final class LauncherActivity extends Activity {
-                 }).setNegativeButton(tr("Cancelar"), null).show();
+@@ -245,7 +329,8 @@ public final class LauncherActivity extends Activity {
+         optionsList.addView(optionRow(tr("Idioma del launcher"), Lang.name(this), this::showLanguagePicker));
+         optionsList.addView(optionRow(tr("Idioma del juego"), languageLabel(), this::chooseLanguage));
+         for (GameOptions.Option option : GameOptions.ALL)
+-            optionsList.addView(optionRow(tr(option.title), tr(option.label(GameOptions.get(this, option.key))), () -> chooseOption(option)));
++            if (!option.key.equals(GameOptions.GAMEPAD))   // on the Controls tab
++                optionsList.addView(optionRow(tr(option.title), tr(option.label(GameOptions.get(this, option.key))), () -> chooseOption(option)));
+         optionsList.addView(optionRow(tr("Servidor online"), GameOptions.onlineServer(this), this::chooseOnlineServer));
+         optionsList.addView(optionRow(tr("Restablecer caché gráfica"), tr("Regenerar shaders"), () -> GraphicsCache.prompt(this)));
      }
- 
+@@ -351,6 +436,21 @@ public final class LauncherActivity extends Activity {
+         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(tr(option.title))
+                 .setSingleChoiceItems(Lang.t(this, option.labels), checked, (dialog, which) -> {
+                     GameOptions.set(this, option.key, option.values[which]);
++                    dialog.dismiss(); refreshOptions(); refreshControls();
++                }).setNegativeButton(tr("Cancelar"), null).show();
++    }
++
 +    private void choosePreset() {
 +        String[] names = new String[GameOptions.PRESETS.length];
 +        int checked = -1;
@@ -222,13 +570,73 @@ index 3d17422..886ebdc 100644
 +        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Graphics preset")
 +                .setSingleChoiceItems(names, checked, (dialog, which) -> {
 +                    GameOptions.applyPreset(this, GameOptions.PRESETS[which]);
-+                    dialog.dismiss(); refreshOptions();
-+                }).setNegativeButton(tr("Cancelar"), null).show();
-+    }
-+
-     private void chooseOnlineServer() {
-         android.widget.EditText input = new android.widget.EditText(this);
-         input.setSingleLine(true);
+                     dialog.dismiss(); refreshOptions();
+                 }).setNegativeButton(tr("Cancelar"), null).show();
+     }
+@@ -472,6 +572,7 @@ public final class LauncherActivity extends Activity {
+                     : "{\"probeError\":\"" + tr("La prueba se cerró o fue cancelada.") + "\",\"driverLoadFailed\":true}");
+         } else if (requestCode == REQUEST_DRIVER_ZIP && resultCode == RESULT_OK && data != null && data.getData() != null) {
+             Uri zip = data.getData();
++            showTab(0);   // the progress shows with the status line
+             status.setText(tr("Importando driver Vulkan…"));
+             worker.execute(() -> {
+                 try {
+diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java b/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java
+index d995b3a..90700bf 100644
+--- a/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java
++++ b/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java
+@@ -37,6 +37,7 @@ final class RacingControlsView extends View {
+     private final Runnable textInput;
+     private final Runnable openOptions;   // the activity's options menu (GameMenu)
+     private String style;
++    private static final int SIM_RING=0xCCFF7A1A;   // the SimGamelabs layout's orange outline
+     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+@@ -73,7 +74,7 @@ final class RacingControlsView extends View {
+     RacingControlsView(Context context, Keys keys, Runnable textInput, Runnable openOptions) {
+         super(context); this.keys=keys; this.textInput=textInput;
+         layouts=context.getSharedPreferences("touch_layouts_v1",Context.MODE_PRIVATE);
+-        style=layouts.getString("style","classic");this.openOptions=openOptions;
++        style=layouts.getString("style",ControlsChoice.DEFAULT_STYLE);this.openOptions=openOptions;
+         // Once: the classic driving layout starts over from the Underground 2 defaults (sizes and spots),
+         // which the positions and sizes saved before would otherwise override.
+         if(!layouts.getBoolean("defaults.u2.v1",false)) {
+@@ -172,6 +173,17 @@ final class RacingControlsView extends View {
+                 addAt(-147,-56,.7f,104,74,PEDAL,"brake",0xd0,PEDAL_GREY);   // wide, like a real brake pedal
+                 // Nitrous (Left Alt) is the NOS zone at the top of the gas pedal.
+                 add(w-280,bottom-142,56,"speedbreaker",0x9d); // GAME_ACTION_GAMEBREAKER: Right Control
++            } else if(style.equals("sim")) {
++                // SimGamelabs: two large arrows under the left thumb; under the right one a tall gas pedal,
++                // the brake beside it and the handbrake just above the brake, to drift without leaving the gas.
++                add(28,bottom-112,112,"left",0xcb);
++                add(164,bottom-112,112,"right",0xcd);
++                add(40,bottom-262,56,120,SHIFTER,"shifter",GEARS,0);
++                add(w-118,bottom-170,96,170,PEDAL,"gas",0xc8,PEDAL_GREY);
++                add(w-238,bottom-80,108,80,PEDAL,"brake",0xd0,PEDAL_GREY);
++                add(w-212,bottom-178,72,"handbrake",0x39);
++                add(w-106,bottom-240,56,"speedbreaker",0x9d);
++                add(w-62,82,52,"camera",0x2e);
+             } else {
+                 boolean xbox=style.equals("xbox");
+                 add(24,bottom-160,160,160,WHEEL,"stick",STICK,0);
+@@ -239,7 +251,7 @@ final class RacingControlsView extends View {
+             line.setColor(fire?0xCCFFFFFF:on?0xFFFFFFFF:0xB3FFFFFF);
+             drawRidges(canvas,c,gas);
+             line.setStrokeWidth(Math.max(1.6f,r*.06f));
+-            line.setColor(picked?0xFFFFCF69:fire?0xFFA8E4FF:on?0xFFE4E7EA:0x99FFFFFF);
++            line.setColor(picked?0xFFFFCF69:fire?0xFFA8E4FF:on?0xFFE4E7EA:racing&&style.equals("sim")?SIM_RING:0x99FFFFFF);
+             canvas.drawPath(outline,line);
+             if(nos)drawNos(canvas,c,fire||on?0xFFFFFFFF:0xE6FFFFFF);
+             if(fire)postInvalidateOnAnimation();
+@@ -334,6 +346,7 @@ final class RacingControlsView extends View {
+         line.setStrokeCap(cap);
+     }
+     private int faceColor(Control c) {
++        if(racing&&style.equals("sim"))return SIM_RING;
+         if(!racing||style.equals("classic")||c.icon.length()!=1)return 0;
+         if(c.scan==0x39)return style.equals("xbox")?0xff74df8e:0xff80b8ff;
+         if(c.scan==0x38)return 0xffff7f86;
 diff --git a/android/app/src/main/res/drawable/simgamelabs_bg.xml b/android/app/src/main/res/drawable/simgamelabs_bg.xml
 new file mode 100644
 index 0000000..7aa31a3

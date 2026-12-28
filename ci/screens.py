@@ -1,0 +1,57 @@
+"""Opens every menu tab and the touch layout on the emulator, saves screenshots and fails on a crash."""
+import os, re, subprocess, time
+
+PKG = "com.nfsmw.androidevolved.pl"
+NS = "com.nfsmw.androidevolved"
+
+
+def adb(*args, binary=False):
+    out = subprocess.run(["adb", *args], check=True, capture_output=True).stdout
+    return out if binary else out.decode(errors="replace")
+
+
+def shot(name):
+    with open(f"shots/{name}.png", "wb") as f:
+        f.write(adb("exec-out", "screencap", "-p", binary=True))
+
+
+def ui():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    return adb("shell", "cat", "/sdcard/ui.xml")
+
+
+def tap(text):
+    match = re.search(r'text="%s[^"]*"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), ui())
+    assert match, "not on screen: " + text
+    x1, y1, x2, y2 = map(int, match.groups())
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    time.sleep(2)
+
+
+os.makedirs("shots", exist_ok=True)
+adb("install", "-r", "nfs-src/android/app/build/outputs/apk/debug/app-debug.apk")
+adb("shell", "appops", "set", PKG, "MANAGE_EXTERNAL_STORAGE", "allow")
+adb("shell", "settings", "put", "secure", "immersive_mode_confirmations", "confirmed")
+adb("logcat", "-c")
+try:
+    adb("shell", "am", "start", "-n", f"{PKG}/{NS}.LauncherActivity")
+    time.sleep(1.2)
+    shot("0-intro")
+    time.sleep(6)
+    shot("1-play")
+    for number, tab in enumerate(["SETTINGS", "CONTROLS", "CREDITS"], 2):
+        tap(tab)
+        shot(f"{number}-{tab.lower()}")
+    tap("CONTROLS")
+    tap("Touch layout")
+    tap("Xbox")
+    assert "Xbox" in ui(), "the chosen layout is not shown"
+    tap("Touch layout")
+    tap("SimGamelabs")
+    adb("shell", "am", "start", "-n", f"{PKG}/{NS}.PreviewActivity")
+    time.sleep(4)
+    shot("5-touch-layout")
+finally:
+    log = adb("logcat", "-d")
+    open("shots/logcat.txt", "w", encoding="utf-8").write(log)
+assert "FATAL EXCEPTION" not in log, log[log.index("FATAL EXCEPTION"):][:3000]

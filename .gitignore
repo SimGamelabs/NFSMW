@@ -4,3 +4,9 @@
 !setup.ps1
 !patches/
 !patches/*.patch
+!ci/
+!ci/*.py
+!ci/Preview.java
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml

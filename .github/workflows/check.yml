@@ -1,0 +1,44 @@
+# Applies the patch to the pinned upstream commit, compiles the Java app without the game code
+# and takes screenshots of the menu on an emulator. It does not build or run the game.
+name: check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  menu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upstream source with the patch
+        run: |
+          commit=$(grep -o '[0-9a-f]\{40\}' setup.ps1)
+          git clone -q -c core.autocrlf=false https://github.com/gangg111/nfsmw-android.git nfs-src
+          git -C nfs-src checkout -q "$commit"
+          git -C nfs-src apply "$PWD/patches/simgamelabs.patch"
+          python3 ci/prepare.py nfs-src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Compile
+        run: cd nfs-src/android && bash gradlew --no-daemon assembleDebug
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
+          script: python3 ci/screens.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots

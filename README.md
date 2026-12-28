@@ -8,12 +8,18 @@ This repository holds only a patch and a setup script. It contains no game files
 
 ## What the patch changes
 - SimGamelabs intro (tap to skip) and new icon
-- Opens a menu with Play and settings instead of starting the game directly
+- Main menu with Play, Settings, Controls and Credits tabs, instead of starting the game directly
+- SimGamelabs touch layout (now the default): two large steering arrows, gas, brake and handbrake.
+  Classic, Xbox and PlayStation stay available
 - Graphics presets: Performance, Balanced, Quality
 - 480p default on phones with 4 GB RAM or less
 
+The engine is the upstream one (the game statically recompiled from your own `speed.exe`, Direct3D 9 on
+Vulkan through DXVK). This patch does not contain a new engine.
+
 ## Status
-Not yet built as an APK or tested on a device.
+The [check workflow](../../actions/workflows/check.yml) compiles the Java app and takes screenshots of the
+menu and the touch layout on an emulator. The game itself has not been built or tested on a device.
 
 ## Build (Windows)
 You need [Git](https://git-scm.com/download/win), 13 GB free, your own PC copy of the game
