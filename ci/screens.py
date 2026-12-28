@@ -55,7 +55,12 @@ try:
     tap("MyNFS")
     tap("USE THIS FOLDER")
     tap("ALLOW")
-    time.sleep(3)
+    time.sleep(8)
+    shot("1b2-after-allow")
+    print(re.findall(r'text="([^"]+)"', ui()))
+    print(adb("shell", "ls", "-R", "/sdcard/nfsmw", "/sdcard/MyNFS", "||", "true"))
+    print(adb("shell", "ls", "/sdcard/"))
+    print("\n".join(l for l in adb("logcat", "-d").splitlines() if "nfsmw" in l.lower() or "documentsui" in l.lower())[-4000:])
     assert "Select your game folder" not in ui(), "still on the folder screen"
     assert "Speed.exe" in adb("shell", "ls", "/sdcard/nfsmw"), "not moved"
     shot("1c-play")
