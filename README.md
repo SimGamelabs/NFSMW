@@ -7,7 +7,9 @@ and the Android runtime.
 This repository holds only a patch and a setup script. It contains no game files and no APK.
 
 ## What the patch changes
-- SimGamelabs intro (tap to skip) and new icon
+- SimGamelabs intro (tap to skip), new logo and a drawn night-city background
+- First start: "Select your game folder". The picked folder is moved to `nfsmw` (a rename, no copy) and
+  the screen does not come back while the files are there
 - Main menu with Play, Settings, Controls and Credits tabs, instead of starting the game directly
 - SimGamelabs touch layout (now the default): two large steering arrows, gas, brake and handbrake.
   Classic, Xbox and PlayStation stay available
@@ -36,7 +38,8 @@ You need [Git](https://git-scm.com/download/win), 13 GB free, your own PC copy o
        .\NFSMW-Android-Builder.exe --source C:\nfs-src --ref simgamelabs
 
 4. Pick your game folder, work folder `C:\NFSBuild`, **Game data in APK: No**, leave the icon empty, Build.
-5. Install the APK, copy your game folder to `nfsmw` in the phone's internal storage, open the app.
+5. Install the APK, copy your game folder anywhere in the phone's internal storage, open the app and
+   select that folder.
 
 Keep the built APK to yourself: it contains code translated from your copy of the game.
 Need for Speed is a trademark of Electronic Arts. This project is not affiliated with EA.

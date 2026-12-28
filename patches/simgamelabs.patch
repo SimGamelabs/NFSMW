@@ -1,3 +1,81 @@
+diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/BackgroundView.java b/android/app/src/main/java/com/nfsmw/androidevolved/BackgroundView.java
+new file mode 100644
+index 0000000..43ea49e
+--- /dev/null
++++ b/android/app/src/main/java/com/nfsmw/androidevolved/BackgroundView.java
+@@ -0,0 +1,72 @@
++package com.nfsmw.androidevolved;
++
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.LinearGradient;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.Shader;
++import android.view.View;
++
++/** The launcher's backdrop, drawn once in code (our own art, no image files): a night city and a road. */
++final class BackgroundView extends View {
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Path path = new Path();
++
++    BackgroundView(Context context) { super(context); }
++
++    @Override protected void onDraw(Canvas canvas) {
++        float w = getWidth(), h = getHeight(), horizon = h * 0.60f, mid = w * 0.62f;
++        paint.setShader(new LinearGradient(0, 0, 0, horizon,
++                new int[] {0xFF05060D, 0xFF1A1A3A, 0xFF7A2E1E}, new float[] {0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
++        canvas.drawRect(0, 0, w, horizon, paint);
++        paint.setShader(null);
++
++        // Two rows of towers with a few lit windows; the same every time.
++        for (int row = 0; row < 2; row++) {
++            float x = -w * 0.01f * row;
++            for (int i = 0; x < w; i++) {
++                int n = (i * 37 + row * 17 + 11) % 23;
++                float width = w * (0.028f + (n % 5) * 0.008f);
++                float height = h * (row == 0 ? 0.12f + (n % 9) * 0.028f : 0.05f + (n % 7) * 0.018f);
++                paint.setColor(row == 0 ? 0xFF14142A : 0xFF0A0A16);
++                canvas.drawRect(x, horizon - height, x + width, horizon, paint);
++                paint.setColor(row == 0 ? 0x66FFB347 : 0x886FA8FF);
++                float s = h * 0.008f;
++                for (int k = 0; k < 6; k++)
++                    if ((n + k * 5) % 3 == 0)
++                        canvas.drawRect(x + width * (0.2f + 0.25f * (k % 3)), horizon - height + h * 0.02f + (k / 3) * s * 3,
++                                x + width * (0.2f + 0.25f * (k % 3)) + s, horizon - height + h * 0.02f + (k / 3) * s * 3 + s, paint);
++                x += width + w * 0.004f;
++            }
++        }
++
++        paint.setShader(new LinearGradient(0, horizon, 0, h, 0xFF14121C, 0xFF040406, Shader.TileMode.CLAMP));
++        canvas.drawRect(0, horizon, w, h, paint);
++        paint.setShader(null);
++        // Road to the horizon: tail lights to the left, head lights to the right, dashed middle line.
++        streak(canvas, mid, horizon, -w * 0.10f, w * 0.02f, h, 0xCCFF3B2E);
++        streak(canvas, mid, horizon, w * 0.20f, w * 0.30f, h, 0xCCFF8A1F);
++        streak(canvas, mid, horizon, w * 0.98f, w * 1.06f, h, 0xAA6FA8FF);
++        streak(canvas, mid, horizon, w * 1.18f, w * 1.21f, h, 0x886FA8FF);
++        paint.setColor(0x99FFFFFF);
++        for (int i = 0; i < 6; i++) {
++            float a = (float) Math.pow((i + 0.2f) / 6f, 2), b = (float) Math.pow((i + 0.65f) / 6f, 2);
++            quad(canvas, mid - w * 0.001f, horizon + (h - horizon) * a, mid + w * 0.001f, horizon + (h - horizon) * a,
++                    mid + (w * 0.61f - mid) * b + w * 0.008f * b, horizon + (h - horizon) * b,
++                    mid + (w * 0.61f - mid) * b - w * 0.008f * b, horizon + (h - horizon) * b);
++        }
++    }
++
++    private void streak(Canvas canvas, float x, float y, float left, float right, float bottom, int color) {
++        paint.setShader(new LinearGradient(0, y, 0, bottom, color & 0x00FFFFFF, color, Shader.TileMode.CLAMP));
++        quad(canvas, x, y, x, y, right, bottom, left, bottom);
++        paint.setShader(null);
++    }
++
++    private void quad(Canvas canvas, float x1, float y1, float x2, float y2, float x3, float y3, float x4, float y4) {
++        path.reset();
++        path.moveTo(x1, y1); path.lineTo(x2, y2); path.lineTo(x3, y3); path.lineTo(x4, y4); path.close();
++        canvas.drawPath(path, paint);
++    }
++}
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/ControlsChoice.java b/android/app/src/main/java/com/nfsmw/androidevolved/ControlsChoice.java
 new file mode 100644
 index 0000000..1f9b650
@@ -109,6 +187,97 @@ index f5aac64..8773a7b 100644
          android.content.SharedPreferences options=getSharedPreferences("touch_layouts_v1",MODE_PRIVATE);
          tiltEnabled=options.getBoolean("tilt.enabled",false);tiltInvert=options.getBoolean("tilt.invert",false);
          tiltSensitivity=options.getFloat("tilt.sensitivity",1);
+diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/GameFolder.java b/android/app/src/main/java/com/nfsmw/androidevolved/GameFolder.java
+new file mode 100644
+index 0000000..8dafabc
+--- /dev/null
++++ b/android/app/src/main/java/com/nfsmw/androidevolved/GameFolder.java
+@@ -0,0 +1,85 @@
++package com.nfsmw.androidevolved;
++
++import java.io.File;
++import java.io.IOException;
++
++/**
++ * The player's own game folder. The engine reads it from one fixed place (game_data.h: nfsmw in internal
++ * storage), so a folder picked anywhere else in internal storage is moved there: a rename, nothing is
++ * copied. Nothing is deleted except an empty folder. Plain java.io, so it can be tested off the phone.
++ */
++final class GameFolder {
++    private static final String[] FOLDERS = {"GLOBAL", "TRACKS", "CARS", "FRONTEND", "LANGUAGES"};
++
++    private GameFolder() {}
++
++    /** What keeps dir from being a playable game folder; empty when nothing does. */
++    static String missing(File dir) {
++        StringBuilder missing = new StringBuilder();
++        if (!new File(dir, "Speed.exe").isFile() && !new File(dir, "speed.exe").isFile()) missing.append("Speed.exe");
++        for (String name : FOLDERS)
++            if (!new File(dir, name).isDirectory()) missing.append(missing.length() == 0 ? "" : ", ").append(name);
++        if (missing.length() == 0) {
++            String[] files = new File(dir, "LANGUAGES").list();
++            boolean language = false;
++            if (files != null) for (String file : files) language |= file.toLowerCase(java.util.Locale.ROOT).endsWith(".bin");
++            if (!language) missing.append("LANGUAGES/<language>.bin");
++        }
++        return missing.toString();
++    }
++
++    /** The picked folder, or the one folder inside it that holds the game; null if neither does. */
++    static File find(File picked) {
++        if (missing(picked).isEmpty()) return picked;
++        File[] children = picked.listFiles();
++        if (children != null) for (File child : children)
++            if (child.isDirectory() && missing(child).isEmpty()) return child;
++        return null;
++    }
++
++    /** The path behind a system folder picker id ("primary:Download/NFS"); null outside internal storage. */
++    static File fromDocumentId(File internal, String id) {
++        if (id == null || !id.startsWith("primary:")) return null;
++        String path = id.substring("primary:".length());
++        return path.isEmpty() || path.contains("..") ? null : new File(internal, path);
++    }
++
++    /** Moves source to target. A non-empty folder already at target is kept, renamed to *_backup. */
++    static void move(File source, File target) throws IOException {
++        String from = source.getCanonicalPath(), to = target.getCanonicalPath();
++        if (from.equalsIgnoreCase(to)) return;
++        if ((to + File.separator).toLowerCase(java.util.Locale.ROOT)
++                .startsWith((from + File.separator).toLowerCase(java.util.Locale.ROOT)))
++            throw new IOException("That folder contains " + target.getName() + "; pick the game folder itself.");
++        File original = source;
++        // A game folder inside target steps out first, so that target can be renamed.
++        if ((from + File.separator).toLowerCase(java.util.Locale.ROOT)
++                .startsWith((to + File.separator).toLowerCase(java.util.Locale.ROOT))) {
++            File aside = free(target, "_moving");
++            rename(source, aside);
++            source = aside;
++        }
++        File backup = null;
++        if (target.exists() && !target.delete()) {   // delete only succeeds on an empty folder or a stray file
++            backup = free(target, "_backup");
++            rename(target, backup);
++        }
++        try {
++            rename(source, target);
++        } catch (IOException error) {
++            if (backup != null) backup.renameTo(target);
++            if (source != original) source.renameTo(original);
++            throw error;
++        }
++    }
++
++    private static File free(File target, String suffix) {
++        File file = new File(target.getPath() + suffix);
++        for (int i = 2; file.exists(); i++) file = new File(target.getPath() + suffix + i);
++        return file;
++    }
++
++    private static void rename(File from, File to) throws IOException {
++        if (!from.renameTo(to)) throw new IOException("Could not move " + from.getPath() + " to " + to.getPath());
++    }
++}
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/GameOptions.java b/android/app/src/main/java/com/nfsmw/androidevolved/GameOptions.java
 index 6cc6bef..347a758 100644
 --- a/android/app/src/main/java/com/nfsmw/androidevolved/GameOptions.java
@@ -175,10 +344,10 @@ index 6cc6bef..347a758 100644
      /** EA Nation replacement server: the game's *.ea.com hosts resolve to this name or IPv4 address. */
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/IntroView.java b/android/app/src/main/java/com/nfsmw/androidevolved/IntroView.java
 new file mode 100644
-index 0000000..965fb37
+index 0000000..4a2be1c
 --- /dev/null
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/IntroView.java
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,73 @@
 +package com.nfsmw.androidevolved;
 +
 +import android.content.Context;
@@ -228,29 +397,43 @@ index 0000000..965fb37
 +
 +        float in = clamp((t - 0.15f) / 0.35f);
 +        float ease = 1f - (1f - in) * (1f - in);
++        int logo = (int) (h * 0.26f), top = (int) (h * 0.10f);
++        android.graphics.drawable.Drawable mark = getContext().getDrawable(R.mipmap.ic_launcher);
++        mark.setBounds((int) (w / 2f) - logo / 2, top, (int) (w / 2f) + logo / 2, top + logo);
++        mark.setAlpha((int) (255 * ease));
++        mark.draw(canvas);
 +        paint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC));
 +        paint.setTextAlign(Paint.Align.CENTER);
 +        paint.setColor(Color.WHITE);
 +        paint.setAlpha((int) (255 * ease));
 +        paint.setTextSize(h * 0.14f);
-+        canvas.drawText("SIMGAMELABS", w / 2f - (1f - ease) * w * 0.25f, h * 0.52f, paint);
++        canvas.drawText("SIMGAMELABS", w / 2f - (1f - ease) * w * 0.25f, h * 0.55f, paint);
 +
 +        paint.setColor(0xFFFF7A1A);
 +        paint.setAlpha((int) (255 * ease));
-+        canvas.drawRect(w / 2f - w * 0.22f * ease, h * 0.57f, w / 2f + w * 0.22f * ease, h * 0.582f, paint);
++        canvas.drawRect(w / 2f - w * 0.22f * ease, h * 0.60f, w / 2f + w * 0.22f * ease, h * 0.612f, paint);
 +        paint.setTextSize(h * 0.05f);
 +        paint.setColor(0xFFB8C4D8);
 +        paint.setAlpha((int) (255 * clamp((t - 0.5f) / 0.25f)));
-+        canvas.drawText("presents", w / 2f, h * 0.67f, paint);
++        canvas.drawText("presents", w / 2f, h * 0.70f, paint);
 +
 +        if (t >= 1f) post(this::finishIntro);
 +        else postInvalidateOnAnimation();
 +    }
 +}
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
-index 3d17422..14fa79d 100644
+index 3d17422..fc37353 100644
 --- a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
+@@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
+  * right (Vulkan driver, resolution, frame cap, widescreen, compatibility).
+  */
+ public final class LauncherActivity extends Activity {
+-    private static final int REQUEST_DRIVER_ZIP = 45, REQUEST_DRIVER_PROBE = 46;
++    private static final int REQUEST_DRIVER_ZIP = 45, REQUEST_DRIVER_PROBE = 46, REQUEST_GAME_FOLDER = 47;
+     // Launcher accent: Underground orange/red (the NFSU2 port is green).
+     private static final int ACCENT = 0xFFFF7A1A;
+     /** {label, guest language name, LANGUAGES/<file>.bin}. */
 @@ -61,38 +61,29 @@ public final class LauncherActivity extends Activity {
          getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
                  View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN |
@@ -300,7 +483,7 @@ index 3d17422..14fa79d 100644
          refresh();
          Diagnostics.acknowledgeCrashes(this);
      }
-@@ -104,78 +95,169 @@ public final class LauncherActivity extends Activity {
+@@ -104,78 +95,253 @@ public final class LauncherActivity extends Activity {
  
      // ---- Screen ------------------------------------------------------------------------------------------
  
@@ -313,9 +496,9 @@ index 3d17422..14fa79d 100644
 +    /** The SimGamelabs main menu: the tabs on the left, the chosen page on the right. */
      private View buildScreen() {
          FrameLayout screen = new FrameLayout(this);
-         screen.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+-        screen.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
 -                new int[] {0xFF0E0604, 0xFF2E0B05, 0xFF0E0604}));
-+                new int[] {0xFF07090F, 0xFF1C0D08, 0xFF07090F}));
++        screen.addView(new BackgroundView(this), new FrameLayout.LayoutParams(-1, -1));
          LinearLayout columns = new LinearLayout(this);
 -        columns.setPadding(dp(24), dp(10), dp(24), dp(10));
 +        columns.setPadding(dp(20), dp(10), dp(20), dp(10));
@@ -348,12 +531,6 @@ index 3d17422..14fa79d 100644
 -        titles.addView(label(tr("PC · recompilado de forma nativa para Android"), 12, 0x99FFFFFF, false));
 -        header.addView(titles);
 -        left.addView(header, new LinearLayout.LayoutParams(-1, -2));
--
--        LinearLayout card = card();
--        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
--        cardParams.topMargin = dp(8);
--        left.addView(card, cardParams);
--        card.addView(label(tr("ARCHIVOS DEL JUEGO"), 12, ACCENT, true));
 +        logo.setImageResource(R.mipmap.ic_launcher);
 +        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(56), dp(56));
 +        rail.addView(logo, logoParams);
@@ -370,7 +547,12 @@ index 3d17422..14fa79d 100644
 +            rail.addView(button, params);
 +            tabButtons[i] = button;
 +        }
-+
+ 
+-        LinearLayout card = card();
+-        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
+-        cardParams.topMargin = dp(8);
+-        left.addView(card, cardParams);
+-        card.addView(label(tr("ARCHIVOS DEL JUEGO"), 12, ACCENT, true));
 +        LinearLayout content = card();
 +        LinearLayout.LayoutParams contentParams = new LinearLayout.LayoutParams(0, -1, 1f);
 +        contentParams.leftMargin = dp(18);
@@ -434,9 +616,94 @@ index 3d17422..14fa79d 100644
 +
 +        buildCredits(page(content, 3));
 +        showTab(tab);
++        menu = columns;
++        screen.addView(buildSetup(), new FrameLayout.LayoutParams(-1, -1));
          return screen;
      }
  
++    // ---- First run: the game folder ----------------------------------------------------------------------
++
++    private View menu, setup;
++    private TextView setupError;
++    private Button setupPick;
++
++    /** Shown instead of the menu until the game files are in place: only the first time, in practice. */
++    private View buildSetup() {
++        ScrollView scroll = new ScrollView(this);
++        scroll.setFillViewport(true);
++        LinearLayout box = new LinearLayout(this);
++        box.setOrientation(LinearLayout.VERTICAL);
++        box.setGravity(Gravity.CENTER);
++        box.setPadding(dp(24), dp(12), dp(24), dp(12));
++        scroll.addView(box);
++        LinearLayout card = card();
++        card.setGravity(Gravity.CENTER_HORIZONTAL);
++        box.addView(card, new LinearLayout.LayoutParams(dp(460), -2));
++        ImageView logo = new ImageView(this);
++        logo.setImageResource(R.mipmap.ic_launcher);
++        card.addView(logo, new LinearLayout.LayoutParams(dp(64), dp(64)));
++        TextView title = label("Select your game folder", 21, Color.WHITE, true);
++        title.setPadding(0, dp(8), 0, dp(4));
++        card.addView(title);
++        TextView help = label("Your own PC copy of the game: the folder with Speed.exe (version 1.3), GLOBAL, TRACKS, "
++                + "CARS, FRONTEND and LANGUAGES, in the phone's internal storage. It is moved to the nfsmw folder, "
++                + "nothing is copied. Asked only until the files are in place.", 13, 0xBBFFFFFF, false);
++        help.setGravity(Gravity.CENTER);
++        card.addView(help);
++        setupError = label("", 13, 0xFFFF8A80, false);
++        setupError.setGravity(Gravity.CENTER);
++        setupError.setPadding(0, dp(6), 0, 0);
++        card.addView(setupError);
++        setupPick = actionButton("", true);
++        setupPick.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
++        setupPick.setOnClickListener(v -> { if (allowed()) pickGameFolder(); else requestAccess(); });
++        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(50));
++        params.topMargin = dp(8);
++        card.addView(setupPick, params);
++        setup = scroll;
++        setup.setVisibility(View.GONE);
++        return setup;
++    }
++
++    private void showSetup(boolean show) {
++        setup.setVisibility(show ? View.VISIBLE : View.GONE);
++        menu.setVisibility(show ? View.GONE : View.VISIBLE);
++        setupPick.setText(allowed() ? "SELECT GAME FOLDER" : "ALLOW FILE ACCESS");
++    }
++
++    private void pickGameFolder() {
++        setupError.setText("");
++        // Start at the top of internal storage.
++        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
++                android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:"));
++        try { startActivityForResult(intent, REQUEST_GAME_FOLDER); }
++        catch (android.content.ActivityNotFoundException error) {
++            setupError.setText("This phone has no folder picker. Copy the game files into " + gameRoot() + " instead.");
++        }
++    }
++
++    private void gameFolderPicked(Uri tree) {
++        File picked = null;
++        if ("com.android.externalstorage.documents".equals(tree.getAuthority()))
++            picked = GameFolder.fromDocumentId(Environment.getExternalStorageDirectory(),
++                    android.provider.DocumentsContract.getTreeDocumentId(tree));
++        if (picked == null) {
++            setupError.setText("Pick a folder in the phone's internal storage (not an SD card or cloud).");
++            return;
++        }
++        File game = GameFolder.find(picked);
++        if (game == null) {
++            setupError.setText("Not a game folder. Missing: " + GameFolder.missing(picked));
++            return;
++        }
++        try {
++            GameFolder.move(game, gameRoot());
++            refresh();
++        } catch (java.io.IOException error) {
++            setupError.setText(error.getMessage());
++        }
++    }
++
 +    private LinearLayout page(LinearLayout content, int index) {
 +        ScrollView scroll = new ScrollView(this);
 +        LinearLayout page = new LinearLayout(this);
@@ -519,7 +786,7 @@ index 3d17422..14fa79d 100644
      private boolean installingData;
      private String dataError;
  
-@@ -198,7 +280,7 @@ public final class LauncherActivity extends Activity {
+@@ -198,7 +364,7 @@ public final class LauncherActivity extends Activity {
              } catch (Exception e) {
                  dataError = String.valueOf(e.getMessage());
              }
@@ -528,7 +795,24 @@ index 3d17422..14fa79d 100644
          }, "bundled-data").start();
          return true;
      }
-@@ -233,10 +315,12 @@ public final class LauncherActivity extends Activity {
+@@ -207,6 +373,7 @@ public final class LauncherActivity extends Activity {
+         boolean allowed = allowed();
+         File root = gameRoot();
+         if (allowed && installBundledData(root)) {
++            showSetup(false);
+             checksList.removeAllViews();
+             play.setEnabled(false);
+             play.setAlpha(.45f);
+@@ -223,6 +390,8 @@ public final class LauncherActivity extends Activity {
+         boolean language = allowed && !languages().isEmpty();
+         if (exe && !language) addCheck(tr("Falta LANGUAGES/<idioma>.bin"), false, true);
+         boolean ready = exe && language;
++        // An APK with the data inside never asks.
++        showSetup(!BundledData.present(this) && !(allowed && GameFolder.missing(root).isEmpty()));
+         if (allowed && !root.isDirectory()) root.mkdirs();  // Show the player where the files go.
+         String nested = allowed && !exe ? nestedGameFolder(root) : null;
+         status.setText(!allowed ? tr("Permite el acceso a archivos para leer memoria interna/nfsmw.")
+@@ -233,10 +402,12 @@ public final class LauncherActivity extends Activity {
          play.setAlpha(ready ? 1f : .45f);
          access.setVisibility(allowed ? View.GONE : View.VISIBLE);
          refreshOptions();
@@ -541,7 +825,7 @@ index 3d17422..14fa79d 100644
          GpuDrivers.Driver driver = GpuDrivers.selected(this);
          // Custom drivers (libadrenotools) exist only in the 64-bit build.
          if (android.os.Process.is64Bit())
-@@ -245,7 +329,8 @@ public final class LauncherActivity extends Activity {
+@@ -245,7 +416,8 @@ public final class LauncherActivity extends Activity {
          optionsList.addView(optionRow(tr("Idioma del launcher"), Lang.name(this), this::showLanguagePicker));
          optionsList.addView(optionRow(tr("Idioma del juego"), languageLabel(), this::chooseLanguage));
          for (GameOptions.Option option : GameOptions.ALL)
@@ -551,7 +835,7 @@ index 3d17422..14fa79d 100644
          optionsList.addView(optionRow(tr("Servidor online"), GameOptions.onlineServer(this), this::chooseOnlineServer));
          optionsList.addView(optionRow(tr("Restablecer caché gráfica"), tr("Regenerar shaders"), () -> GraphicsCache.prompt(this)));
      }
-@@ -351,6 +436,21 @@ public final class LauncherActivity extends Activity {
+@@ -351,6 +523,21 @@ public final class LauncherActivity extends Activity {
          new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(tr(option.title))
                  .setSingleChoiceItems(Lang.t(this, option.labels), checked, (dialog, which) -> {
                      GameOptions.set(this, option.key, option.values[which]);
@@ -573,7 +857,15 @@ index 3d17422..14fa79d 100644
                      dialog.dismiss(); refreshOptions();
                  }).setNegativeButton(tr("Cancelar"), null).show();
      }
-@@ -472,6 +572,7 @@ public final class LauncherActivity extends Activity {
+@@ -467,11 +654,14 @@ public final class LauncherActivity extends Activity {
+ 
+     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+         super.onActivityResult(requestCode, resultCode, data);
+-        if (requestCode == REQUEST_DRIVER_PROBE) {
++        if (requestCode == REQUEST_GAME_FOLDER) {
++            if (resultCode == RESULT_OK && data != null && data.getData() != null) gameFolderPicked(data.getData());
++        } else if (requestCode == REQUEST_DRIVER_PROBE) {
+             showDriverReport(resultCode == RESULT_OK && data != null ? data.getStringExtra("gpu_report")
                      : "{\"probeError\":\"" + tr("La prueba se cerró o fue cancelada.") + "\",\"driverLoadFailed\":true}");
          } else if (requestCode == REQUEST_DRIVER_ZIP && resultCode == RESULT_OK && data != null && data.getData() != null) {
              Uri zip = data.getData();
@@ -581,6 +873,15 @@ index 3d17422..14fa79d 100644
              status.setText(tr("Importando driver Vulkan…"));
              worker.execute(() -> {
                  try {
+@@ -600,7 +790,7 @@ public final class LauncherActivity extends Activity {
+         card.setOrientation(LinearLayout.VERTICAL);
+         card.setPadding(dp(16), dp(12), dp(16), dp(12));
+         GradientDrawable bg = new GradientDrawable();
+-        bg.setColor(0xCC1C0D08);
++        bg.setColor(0xD9110A10);   // lets the backdrop show through a little
+         bg.setCornerRadius(dp(16));
+         bg.setStroke(dp(1), 0x44FF7A1A);
+         card.setBackground(bg);
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java b/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java
 index d995b3a..1e39634 100644
 --- a/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java
@@ -639,25 +940,40 @@ index d995b3a..1e39634 100644
          if(c.scan==0x38)return 0xffff7f86;
 diff --git a/android/app/src/main/res/drawable/simgamelabs_bg.xml b/android/app/src/main/res/drawable/simgamelabs_bg.xml
 new file mode 100644
-index 0000000..7aa31a3
+index 0000000..8afd52d
 --- /dev/null
 +++ b/android/app/src/main/res/drawable/simgamelabs_bg.xml
-@@ -0,0 +1,4 @@
+@@ -0,0 +1,8 @@
 +<?xml version="1.0" encoding="utf-8"?>
-+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-+    <path android:fillColor="#0B1020" android:pathData="M0,0h108v108h-108z" />
++<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
++    <path android:pathData="M0,0h108v108h-108z">
++        <aapt:attr name="android:fillColor">
++            <gradient android:type="radial" android:centerX="54" android:centerY="44" android:gradientRadius="60" android:startColor="#FF24304F" android:endColor="#FF06070C" />
++        </aapt:attr>
++    </path>
 +</vector>
 diff --git a/android/app/src/main/res/drawable/simgamelabs_fg.xml b/android/app/src/main/res/drawable/simgamelabs_fg.xml
 new file mode 100644
-index 0000000..829cf91
+index 0000000..2c5a580
 --- /dev/null
 +++ b/android/app/src/main/res/drawable/simgamelabs_fg.xml
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,17 @@
 +<?xml version="1.0" encoding="utf-8"?>
-+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-+    <path android:fillColor="#FF7A1A" android:pathData="M38,36L58,36L76,54L58,72L38,72L56,54z" />
-+    <path android:fillColor="#FFFFFF" android:pathData="M28,44h16l6,6h-22z" />
-+    <path android:fillColor="#FFFFFF" android:pathData="M28,58h22l-6,6h-16z" />
++<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
++    <path android:strokeColor="#FF8A1F" android:strokeWidth="4.5" android:strokeLineCap="round" android:pathData="M32.08,75.92A31,31 0 1,1 81.62,39.93" />
++    <path android:strokeColor="#FF2E2E" android:strokeWidth="4.5" android:strokeLineCap="round" android:pathData="M82.94,42.89A31,31 0 0,1 75.92,75.92" />
++    <path android:strokeColor="#8CFFFFFF" android:strokeWidth="1.4" android:strokeLineCap="round" android:pathData="M31.92,66.75L30.18,67.75" />
++    <path android:strokeColor="#8CFFFFFF" android:strokeWidth="1.4" android:strokeLineCap="round" android:pathData="M28.50,54.00L26.50,54.00" />
++    <path android:strokeColor="#8CFFFFFF" android:strokeWidth="1.4" android:strokeLineCap="round" android:pathData="M31.92,41.25L30.18,40.25" />
++    <path android:strokeColor="#8CFFFFFF" android:strokeWidth="1.4" android:strokeLineCap="round" android:pathData="M41.25,31.92L40.25,30.18" />
++    <path android:strokeColor="#8CFFFFFF" android:strokeWidth="1.4" android:strokeLineCap="round" android:pathData="M54.00,28.50L54.00,26.50" />
++    <path android:strokeColor="#8CFFFFFF" android:strokeWidth="1.4" android:strokeLineCap="round" android:pathData="M66.75,31.92L67.75,30.18" />
++    <path android:strokeColor="#8CFFFFFF" android:strokeWidth="1.4" android:strokeLineCap="round" android:pathData="M76.08,41.25L77.82,40.25" />
++    <path android:pathData="M47,36L73,36L70,44L53,44L51.5,50L66,50L70,55L65,72L37,72L40,64L59,64L60.8,58L46,58L42,53Z">
++        <aapt:attr name="android:fillColor">
++            <gradient android:type="linear" android:startX="54" android:startY="36" android:endX="54" android:endY="72" android:startColor="#FFFFFFFF" android:endColor="#FFFFB347" />
++        </aapt:attr>
++    </path>
 +</vector>
 diff --git a/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 index cc05766..7b3cc19 100644

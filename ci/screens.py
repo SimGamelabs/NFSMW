@@ -21,7 +21,11 @@ def ui():
 
 
 def tap(text):
-    match = re.search(r'text="%s[^"]*"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), ui())
+    for _ in range(5):
+        match = re.search(r'text="%s[^"]*"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), ui(), re.I)
+        if match:
+            break
+        time.sleep(2)
     assert match, "not on screen: " + text
     x1, y1, x2, y2 = map(int, match.groups())
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
@@ -38,7 +42,29 @@ try:
     time.sleep(1.2)
     shot("0-intro")
     time.sleep(6)
-    shot("1-play")
+    # First run: no game files, so only the folder screen.
+    assert "Select your game folder" in ui()
+    shot("1-select-folder")
+    # A stand-in game folder (empty files, not the game), picked through the system folder picker.
+    for folder in ["GLOBAL", "TRACKS", "CARS", "FRONTEND", "LANGUAGES"]:
+        adb("shell", "mkdir", "-p", f"/sdcard/MyNFS/{folder}")
+    adb("shell", "touch", "/sdcard/MyNFS/Speed.exe", "/sdcard/MyNFS/LANGUAGES/English.bin")
+    tap("SELECT GAME FOLDER")
+    time.sleep(3)
+    shot("1b-picker")
+    tap("MyNFS")
+    tap("USE THIS FOLDER")
+    tap("ALLOW")
+    time.sleep(3)
+    assert "Select your game folder" not in ui(), "still on the folder screen"
+    assert "Speed.exe" in adb("shell", "ls", "/sdcard/nfsmw"), "not moved"
+    shot("1c-play")
+    # The next start goes straight to the menu.
+    adb("shell", "am", "force-stop", PKG)
+    adb("shell", "am", "start", "-n", f"{PKG}/{NS}.LauncherActivity")
+    time.sleep(7)
+    assert "Select your game folder" not in ui()
+    shot("1d-second-start")
     for number, tab in enumerate(["SETTINGS", "CONTROLS", "CREDITS"], 2):
         tap(tab)
         shot(f"{number}-{tab.lower()}")
