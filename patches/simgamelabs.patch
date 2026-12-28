@@ -422,7 +422,7 @@ index 0000000..4a2be1c
 +    }
 +}
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
-index 3d17422..fc37353 100644
+index 3d17422..fb3fd0e 100644
 --- a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
 @@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
@@ -483,7 +483,7 @@ index 3d17422..fc37353 100644
          refresh();
          Diagnostics.acknowledgeCrashes(this);
      }
-@@ -104,78 +95,253 @@ public final class LauncherActivity extends Activity {
+@@ -104,78 +95,254 @@ public final class LauncherActivity extends Activity {
  
      // ---- Screen ------------------------------------------------------------------------------------------
  
@@ -644,6 +644,7 @@ index 3d17422..fc37353 100644
 +        card.addView(logo, new LinearLayout.LayoutParams(dp(64), dp(64)));
 +        TextView title = label("Select your game folder", 21, Color.WHITE, true);
 +        title.setPadding(0, dp(8), 0, dp(4));
++        title.setGravity(Gravity.CENTER);
 +        card.addView(title);
 +        TextView help = label("Your own PC copy of the game: the folder with Speed.exe (version 1.3), GLOBAL, TRACKS, "
 +                + "CARS, FRONTEND and LANGUAGES, in the phone's internal storage. It is moved to the nfsmw folder, "
@@ -786,7 +787,7 @@ index 3d17422..fc37353 100644
      private boolean installingData;
      private String dataError;
  
-@@ -198,7 +364,7 @@ public final class LauncherActivity extends Activity {
+@@ -198,7 +365,7 @@ public final class LauncherActivity extends Activity {
              } catch (Exception e) {
                  dataError = String.valueOf(e.getMessage());
              }
@@ -795,7 +796,7 @@ index 3d17422..fc37353 100644
          }, "bundled-data").start();
          return true;
      }
-@@ -207,6 +373,7 @@ public final class LauncherActivity extends Activity {
+@@ -207,6 +374,7 @@ public final class LauncherActivity extends Activity {
          boolean allowed = allowed();
          File root = gameRoot();
          if (allowed && installBundledData(root)) {
@@ -803,7 +804,7 @@ index 3d17422..fc37353 100644
              checksList.removeAllViews();
              play.setEnabled(false);
              play.setAlpha(.45f);
-@@ -223,6 +390,8 @@ public final class LauncherActivity extends Activity {
+@@ -223,6 +391,8 @@ public final class LauncherActivity extends Activity {
          boolean language = allowed && !languages().isEmpty();
          if (exe && !language) addCheck(tr("Falta LANGUAGES/<idioma>.bin"), false, true);
          boolean ready = exe && language;
@@ -812,7 +813,7 @@ index 3d17422..fc37353 100644
          if (allowed && !root.isDirectory()) root.mkdirs();  // Show the player where the files go.
          String nested = allowed && !exe ? nestedGameFolder(root) : null;
          status.setText(!allowed ? tr("Permite el acceso a archivos para leer memoria interna/nfsmw.")
-@@ -233,10 +402,12 @@ public final class LauncherActivity extends Activity {
+@@ -233,10 +403,12 @@ public final class LauncherActivity extends Activity {
          play.setAlpha(ready ? 1f : .45f);
          access.setVisibility(allowed ? View.GONE : View.VISIBLE);
          refreshOptions();
@@ -825,7 +826,7 @@ index 3d17422..fc37353 100644
          GpuDrivers.Driver driver = GpuDrivers.selected(this);
          // Custom drivers (libadrenotools) exist only in the 64-bit build.
          if (android.os.Process.is64Bit())
-@@ -245,7 +416,8 @@ public final class LauncherActivity extends Activity {
+@@ -245,7 +417,8 @@ public final class LauncherActivity extends Activity {
          optionsList.addView(optionRow(tr("Idioma del launcher"), Lang.name(this), this::showLanguagePicker));
          optionsList.addView(optionRow(tr("Idioma del juego"), languageLabel(), this::chooseLanguage));
          for (GameOptions.Option option : GameOptions.ALL)
@@ -835,7 +836,7 @@ index 3d17422..fc37353 100644
          optionsList.addView(optionRow(tr("Servidor online"), GameOptions.onlineServer(this), this::chooseOnlineServer));
          optionsList.addView(optionRow(tr("Restablecer caché gráfica"), tr("Regenerar shaders"), () -> GraphicsCache.prompt(this)));
      }
-@@ -351,6 +523,21 @@ public final class LauncherActivity extends Activity {
+@@ -351,6 +524,21 @@ public final class LauncherActivity extends Activity {
          new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(tr(option.title))
                  .setSingleChoiceItems(Lang.t(this, option.labels), checked, (dialog, which) -> {
                      GameOptions.set(this, option.key, option.values[which]);
@@ -857,7 +858,7 @@ index 3d17422..fc37353 100644
                      dialog.dismiss(); refreshOptions();
                  }).setNegativeButton(tr("Cancelar"), null).show();
      }
-@@ -467,11 +654,14 @@ public final class LauncherActivity extends Activity {
+@@ -467,11 +655,14 @@ public final class LauncherActivity extends Activity {
  
      @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
          super.onActivityResult(requestCode, resultCode, data);
@@ -873,7 +874,7 @@ index 3d17422..fc37353 100644
              status.setText(tr("Importando driver Vulkan…"));
              worker.execute(() -> {
                  try {
-@@ -600,7 +790,7 @@ public final class LauncherActivity extends Activity {
+@@ -600,7 +791,7 @@ public final class LauncherActivity extends Activity {
          card.setOrientation(LinearLayout.VERTICAL);
          card.setPadding(dp(16), dp(12), dp(16), dp(12));
          GradientDrawable bg = new GradientDrawable();

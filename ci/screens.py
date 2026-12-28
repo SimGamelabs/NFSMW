@@ -22,7 +22,9 @@ def ui():
 
 def tap(text):
     for _ in range(5):
-        match = re.search(r'text="%s[^"]*"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), ui(), re.I)
+        screen = ui()
+        match = (re.search(r'text="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), screen, re.I)
+                 or re.search(r'text="%s[^"]*"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), screen, re.I))
         if match:
             break
         time.sleep(2)
@@ -55,7 +57,7 @@ try:
     tap("MyNFS")
     tap("USE THIS FOLDER")
     tap("ALLOW")
-    time.sleep(3)
+    time.sleep(8)
     assert "Select your game folder" not in ui(), "still on the folder screen"
     assert "Speed.exe" in adb("shell", "ls", "/sdcard/nfsmw"), "not moved"
     shot("1c-play")
