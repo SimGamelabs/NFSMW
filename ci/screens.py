@@ -22,7 +22,9 @@ def ui():
 
 def tap(text):
     for _ in range(5):
-        match = re.search(r'text="%s[^"]*"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), ui(), re.I)
+        screen = ui()
+        match = (re.search(r'text="%s"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), screen, re.I)
+                 or re.search(r'text="%s[^"]*"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(text), screen, re.I))
         if match:
             break
         time.sleep(2)
@@ -56,11 +58,6 @@ try:
     tap("USE THIS FOLDER")
     tap("ALLOW")
     time.sleep(8)
-    shot("1b2-after-allow")
-    print(re.findall(r'text="([^"]+)"', ui()))
-    print(adb("shell", "ls", "-R", "/sdcard/nfsmw", "/sdcard/MyNFS", "||", "true"))
-    print(adb("shell", "ls", "/sdcard/"))
-    print("\n".join(l for l in adb("logcat", "-d").splitlines() if "nfsmw" in l.lower() or "documentsui" in l.lower())[-4000:])
     assert "Select your game folder" not in ui(), "still on the folder screen"
     assert "Speed.exe" in adb("shell", "ls", "/sdcard/nfsmw"), "not moved"
     shot("1c-play")
