@@ -582,7 +582,7 @@ index 3d17422..14fa79d 100644
              worker.execute(() -> {
                  try {
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java b/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java
-index d995b3a..90700bf 100644
+index d995b3a..1e39634 100644
 --- a/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java
 @@ -37,6 +37,7 @@ final class RacingControlsView extends View {
@@ -616,7 +616,7 @@ index d995b3a..90700bf 100644
 +                add(w-238,bottom-80,108,80,PEDAL,"brake",0xd0,PEDAL_GREY);
 +                add(w-212,bottom-178,72,"handbrake",0x39);
 +                add(w-106,bottom-240,56,"speedbreaker",0x9d);
-+                add(w-62,82,52,"camera",0x2e);
++                add(w-62,62,52,"camera",0x2e);
              } else {
                  boolean xbox=style.equals("xbox");
                  add(24,bottom-160,160,160,WHEEL,"stick",STICK,0);
