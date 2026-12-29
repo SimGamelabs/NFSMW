@@ -1,25 +1,30 @@
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/BackgroundView.java b/android/app/src/main/java/com/nfsmw/androidevolved/BackgroundView.java
 new file mode 100644
-index 0000000..977c98e
+index 0000000..35cb2d5
 --- /dev/null
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/BackgroundView.java
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,130 @@
 +package com.nfsmw.androidevolved;
 +
 +import android.content.Context;
++import android.graphics.Bitmap;
 +import android.graphics.Canvas;
 +import android.graphics.LinearGradient;
 +import android.graphics.Paint;
 +import android.graphics.Path;
++import android.graphics.RadialGradient;
++import android.graphics.RectF;
 +import android.graphics.Shader;
 +import android.view.View;
 +
-+/** The launcher's backdrop, drawn once in code (our own art, no image files): a night city and a road. */
++/**
++ * The launcher's backdrop. The player's own picture when there is one; otherwise our own street-race scene,
++ * drawn once in code: an amber dusk, the city, police lights far down the road and a car's tail.
++ */
 +final class BackgroundView extends View {
 +    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 +    private final Path path = new Path();
-+
-+    private final android.graphics.Bitmap picture;
++    private final Bitmap picture;
 +
 +    BackgroundView(Context context) {
 +        super(context);
@@ -27,59 +32,99 @@ index 0000000..977c98e
 +    }
 +
 +    @Override protected void onDraw(Canvas canvas) {
-+        float w = getWidth(), h = getHeight(), horizon = h * 0.60f, mid = w * 0.62f;
++        float w = getWidth(), h = getHeight();
 +        if (picture != null) {   // fill the screen, cropping the longer side, and dim it so the text stays readable
 +            float scale = Math.max(w / picture.getWidth(), h / picture.getHeight());
 +            float dw = picture.getWidth() * scale, dh = picture.getHeight() * scale;
 +            paint.setFilterBitmap(true);
-+            canvas.drawBitmap(picture, null, new android.graphics.RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), paint);
-+            canvas.drawColor(0x66000000);
-+            return;
++            canvas.drawBitmap(picture, null, new RectF((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2), paint);
++            canvas.drawColor(0x4D000000);
++        } else {
++            scene(canvas, w, h);
 +        }
++        // Darker towards the menu on the left, and a racing stripe along the top.
++        paint.setShader(new LinearGradient(0, 0, w * 0.6f, 0, 0xE6000000, 0x00000000, Shader.TileMode.CLAMP));
++        canvas.drawRect(0, 0, w * 0.6f, h, paint);
++        paint.setShader(null);
++        float band = h * 0.014f;
++        for (float x = 0, i = 0; x < w; x += band * 2.4f, i++) {
++            paint.setColor(i % 2 == 0 ? 0xFFF2B21B : 0xFF111111);
++            quad(canvas, x + band, 0, x + band * 3.4f, 0, x + band * 2.4f, band, x, band);
++        }
++    }
++
++    private void scene(Canvas canvas, float w, float h) {
++        float horizon = h * 0.56f, mid = w * 0.68f;
 +        paint.setShader(new LinearGradient(0, 0, 0, horizon,
-+                new int[] {0xFF05060D, 0xFF1A1A3A, 0xFF7A2E1E}, new float[] {0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
++                new int[] {0xFF0B0C0A, 0xFF3A3218, 0xFFB57A1C}, new float[] {0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
 +        canvas.drawRect(0, 0, w, horizon, paint);
 +        paint.setShader(null);
-+
-+        // Two rows of towers with a few lit windows; the same every time.
 +        for (int row = 0; row < 2; row++) {
 +            float x = -w * 0.01f * row;
 +            for (int i = 0; x < w; i++) {
 +                int n = (i * 37 + row * 17 + 11) % 23;
 +                float width = w * (0.028f + (n % 5) * 0.008f);
-+                float height = h * (row == 0 ? 0.12f + (n % 9) * 0.028f : 0.05f + (n % 7) * 0.018f);
-+                paint.setColor(row == 0 ? 0xFF14142A : 0xFF0A0A16);
++                float height = h * (row == 0 ? 0.10f + (n % 9) * 0.028f : 0.03f + (n % 7) * 0.016f);
++                paint.setColor(row == 0 ? 0xFF2A2414 : 0xFF100E09);
 +                canvas.drawRect(x, horizon - height, x + width, horizon, paint);
-+                paint.setColor(row == 0 ? 0x66FFB347 : 0x886FA8FF);
-+                float s = h * 0.008f;
-+                for (int k = 0; k < 6; k++)
-+                    if ((n + k * 5) % 3 == 0)
-+                        canvas.drawRect(x + width * (0.2f + 0.25f * (k % 3)), horizon - height + h * 0.02f + (k / 3) * s * 3,
-+                                x + width * (0.2f + 0.25f * (k % 3)) + s, horizon - height + h * 0.02f + (k / 3) * s * 3 + s, paint);
 +                x += width + w * 0.004f;
 +            }
 +        }
-+
-+        paint.setShader(new LinearGradient(0, horizon, 0, h, 0xFF14121C, 0xFF040406, Shader.TileMode.CLAMP));
++        paint.setShader(new LinearGradient(0, horizon, 0, h, 0xFF2A2418, 0xFF050504, Shader.TileMode.CLAMP));
 +        canvas.drawRect(0, horizon, w, h, paint);
 +        paint.setShader(null);
-+        // Road to the horizon: tail lights to the left, head lights to the right, dashed middle line.
-+        streak(canvas, mid, horizon, -w * 0.10f, w * 0.02f, h, 0xCCFF3B2E);
-+        streak(canvas, mid, horizon, w * 0.20f, w * 0.30f, h, 0xCCFF8A1F);
-+        streak(canvas, mid, horizon, w * 0.98f, w * 1.06f, h, 0xAA6FA8FF);
-+        streak(canvas, mid, horizon, w * 1.18f, w * 1.21f, h, 0x886FA8FF);
-+        paint.setColor(0x99FFFFFF);
++        // Police far behind.
++        glow(canvas, mid - w * 0.035f, horizon, h * 0.22f, 0xCCFF2A20);
++        glow(canvas, mid + w * 0.035f, horizon, h * 0.22f, 0xCC2A6CFF);
++        // Road edges and the dashed middle.
++        paint.setColor(0x88F2B21B);
++        quad(canvas, mid, horizon, mid, horizon, w * 0.20f, h, w * 0.18f, h);
++        quad(canvas, mid, horizon, mid, horizon, w * 1.22f, h, w * 1.19f, h);
++        paint.setColor(0x99E8E2CF);
 +        for (int i = 0; i < 6; i++) {
 +            float a = (float) Math.pow((i + 0.2f) / 6f, 2), b = (float) Math.pow((i + 0.65f) / 6f, 2);
-+            quad(canvas, mid - w * 0.001f, horizon + (h - horizon) * a, mid + w * 0.001f, horizon + (h - horizon) * a,
-+                    mid + (w * 0.61f - mid) * b + w * 0.008f * b, horizon + (h - horizon) * b,
-+                    mid + (w * 0.61f - mid) * b - w * 0.008f * b, horizon + (h - horizon) * b);
++            float xa = mid + (w * 0.45f - mid) * a, xb = mid + (w * 0.45f - mid) * b;
++            float ya = horizon + (h - horizon) * a, yb = horizon + (h - horizon) * b;
++            quad(canvas, xa - w * 0.008f * a, ya, xa + w * 0.008f * a, ya, xb + w * 0.008f * b, yb, xb - w * 0.008f * b, yb);
 +        }
++        car(canvas, w * 0.74f, h * 0.75f, h * 0.60f);
 +    }
 +
-+    private void streak(Canvas canvas, float x, float y, float left, float right, float bottom, int color) {
-+        paint.setShader(new LinearGradient(0, y, 0, bottom, color & 0x00FFFFFF, color, Shader.TileMode.CLAMP));
-+        quad(canvas, x, y, x, y, right, bottom, left, bottom);
++    /** A sports car seen from behind, centred on x with its tyres on ground, width wide. */
++    private void car(Canvas canvas, float x, float ground, float width) {
++        float u = width / 100f;
++        paint.setShader(new RadialGradient(x, ground, width * 0.75f, 0xCC000000, 0x00000000, Shader.TileMode.CLAMP));
++        canvas.drawOval(x - width * 0.75f, ground - 8 * u, x + width * 0.75f, ground + 8 * u, paint);
++        paint.setShader(null);
++        paint.setColor(0xFF050505);
++        canvas.drawRoundRect(x - 47 * u, ground - 18 * u, x - 30 * u, ground, 3 * u, 3 * u, paint);
++        canvas.drawRoundRect(x + 30 * u, ground - 18 * u, x + 47 * u, ground, 3 * u, 3 * u, paint);
++        paint.setColor(0xFF17171A);   // roof and rear window
++        quad(canvas, x - 22 * u, ground - 48 * u, x + 22 * u, ground - 48 * u, x + 36 * u, ground - 30 * u, x - 36 * u, ground - 30 * u);
++        paint.setShader(new LinearGradient(0, ground - 45 * u, 0, ground - 30 * u, 0xFF6B5A2C, 0xFF14140F, Shader.TileMode.CLAMP));
++        quad(canvas, x - 19 * u, ground - 45 * u, x + 19 * u, ground - 45 * u, x + 30 * u, ground - 31 * u, x - 30 * u, ground - 31 * u);
++        paint.setShader(new LinearGradient(0, ground - 32 * u, 0, ground - 8 * u, 0xFF34343A, 0xFF0C0C0E, Shader.TileMode.CLAMP));
++        canvas.drawRoundRect(x - 50 * u, ground - 31 * u, x + 50 * u, ground - 8 * u, 8 * u, 8 * u, paint);
++        paint.setShader(null);
++        paint.setColor(0xFF0E0E10);   // wing
++        canvas.drawRect(x - 34 * u, ground - 37 * u, x - 31 * u, ground - 30 * u, paint);
++        canvas.drawRect(x + 31 * u, ground - 37 * u, x + 34 * u, ground - 30 * u, paint);
++        quad(canvas, x - 46 * u, ground - 40 * u, x + 46 * u, ground - 40 * u, x + 43 * u, ground - 36 * u, x - 43 * u, ground - 36 * u);
++        for (int side = -1; side <= 1; side += 2) {   // tail lights and exhausts
++            glow(canvas, x + side * 32 * u, ground - 23 * u, 18 * u, 0x99FF2A20);
++            paint.setColor(0xFFFF3A2E);
++            canvas.drawRoundRect(x + side * 42 * u - (side > 0 ? 20 * u : 0), ground - 26 * u,
++                    x + side * 42 * u + (side < 0 ? 20 * u : 0), ground - 21 * u, 2 * u, 2 * u, paint);
++            paint.setColor(0xFF8C8C92);
++            canvas.drawCircle(x + side * 20 * u, ground - 11 * u, 3.2f * u, paint);
++        }
++        paint.setColor(0xFFF2B21B);
++        canvas.drawRect(x - 9 * u, ground - 22 * u, x + 9 * u, ground - 16 * u, paint);
++    }
++
++    private void glow(Canvas canvas, float x, float y, float radius, int color) {
++        paint.setShader(new RadialGradient(x, y, radius, color, color & 0x00FFFFFF, Shader.TileMode.CLAMP));
++        canvas.drawCircle(x, y, radius, paint);
 +        paint.setShader(null);
 +    }
 +
@@ -627,18 +672,22 @@ index 0000000..5b78f38
 +    }
 +}
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
-index 3d17422..cc60d05 100644
+index 3d17422..386bed9 100644
 --- a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
-@@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
+@@ -36,9 +36,9 @@ import java.util.concurrent.Executors;
   * right (Vulkan driver, resolution, frame cap, widescreen, compatibility).
   */
  public final class LauncherActivity extends Activity {
 -    private static final int REQUEST_DRIVER_ZIP = 45, REQUEST_DRIVER_PROBE = 46;
+-    // Launcher accent: Underground orange/red (the NFSU2 port is green).
+-    private static final int ACCENT = 0xFFFF7A1A;
 +    private static final int REQUEST_DRIVER_ZIP = 45, REQUEST_DRIVER_PROBE = 46, REQUEST_GAME_FOLDER = 47, REQUEST_BACKGROUND = 48;
-     // Launcher accent: Underground orange/red (the NFSU2 port is green).
-     private static final int ACCENT = 0xFFFF7A1A;
++    // Launcher accent: street-race amber.
++    private static final int ACCENT = 0xFFF2B21B;
      /** {label, guest language name, LANGUAGES/<file>.bin}. */
+     private static final String[][] LANGUAGES = {
+         {"Español", "Spanish", "Spanish"}, {"English", "English", "English"},
 @@ -61,38 +61,29 @@ public final class LauncherActivity extends Activity {
          getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
                  View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN |
@@ -688,7 +737,7 @@ index 3d17422..cc60d05 100644
          refresh();
          Diagnostics.acknowledgeCrashes(this);
      }
-@@ -104,78 +95,257 @@ public final class LauncherActivity extends Activity {
+@@ -104,78 +95,258 @@ public final class LauncherActivity extends Activity {
  
      // ---- Screen ------------------------------------------------------------------------------------------
  
@@ -698,6 +747,7 @@ index 3d17422..cc60d05 100644
 +    private LinearLayout controlsList;
 +    private ImageView logo;
 +    private int tab;
++    private LinearLayout content;
 +
 +    /** The SimGamelabs main menu: the tabs on the left, the chosen page on the right. */
      private View buildScreen() {
@@ -741,16 +791,15 @@ index 3d17422..cc60d05 100644
 +        logo.setImageResource(R.mipmap.ic_launcher);
 +        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(56), dp(56));
 +        rail.addView(logo, logoParams);
-+        rail.addView(label("SimGamelabs", 16, ACCENT, true));
-+        rail.addView(label("NFS Most Wanted", 12, 0x99FFFFFF, false));
++        rail.addView(racing(label("SimGamelabs", 13, ACCENT, true)));
++        rail.addView(racing(label("MOST WANTED", 22, Color.WHITE, true)));
 +        for (int i = 0; i < TABS.length; i++) {
 +            final int index = i;
-+            TextView button = label(TABS[i], 15, Color.WHITE, true);
-+            button.setPadding(dp(14), dp(11), dp(14), dp(11));
++            TextView button = racing(label(TABS[i], 21, Color.WHITE, true));
 +            button.setClickable(true);
 +            button.setOnClickListener(v -> showTab(index));
 +            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-+            params.topMargin = dp(6);
++            params.topMargin = dp(i == 0 ? 10 : 5);
 +            rail.addView(button, params);
 +            tabButtons[i] = button;
 +        }
@@ -760,13 +809,13 @@ index 3d17422..cc60d05 100644
 -        cardParams.topMargin = dp(8);
 -        left.addView(card, cardParams);
 -        card.addView(label(tr("ARCHIVOS DEL JUEGO"), 12, ACCENT, true));
-+        LinearLayout content = card();
++        content = card();
 +        LinearLayout.LayoutParams contentParams = new LinearLayout.LayoutParams(0, -1, 1f);
 +        contentParams.leftMargin = dp(18);
 +        columns.addView(content, contentParams);
 +
 +        LinearLayout playPage = page(content, 0);
-+        playPage.addView(label("Need for Speed Most Wanted", 20, Color.WHITE, true));
++        playPage.addView(racing(label("NEED FOR SPEED MOST WANTED", 24, Color.WHITE, true)));
 +        playPage.addView(label(tr("PC · recompilado de forma nativa para Android"), 12, 0x99FFFFFF, false));
 +        TextView files = label(tr("ARCHIVOS DEL JUEGO"), 12, ACCENT, true);
 +        files.setPadding(0, dp(10), 0, 0);
@@ -786,7 +835,7 @@ index 3d17422..cc60d05 100644
 -        playParams.topMargin = dp(8);
 -        left.addView(play, playParams);
 -
-+        playParams.topMargin = dp(10);
++        playParams.topMargin = dp(128);
 +        playPage.addView(play, playParams);
          access = actionButton(tr("Permitir acceso a memoria interna/nfsmw"), false);
          access.setOnClickListener(view -> requestAccess());
@@ -926,13 +975,14 @@ index 3d17422..cc60d05 100644
 +
 +    private void showTab(int index) {
 +        tab = index;
++        content.setBackground(index == 0 ? null : panel());
 +        for (int i = 0; i < TABS.length; i++) {
 +            pages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
-+            GradientDrawable bg = new GradientDrawable();
-+            bg.setColor(i == index ? ACCENT : 0x16FFFFFF);
-+            bg.setCornerRadius(dp(10));
-+            tabButtons[i].setBackground(bg);
-+            tabButtons[i].setTextColor(i == index ? 0xFF1F0802 : Color.WHITE);
++            boolean chosen = i == index;
++            tabButtons[i].setBackground(new SlantDrawable(chosen ? ACCENT : 0x66000000, chosen ? Color.WHITE : ACCENT,
++                    dp(12), dp(4)));
++            tabButtons[i].setPadding(dp(chosen ? 30 : 22), dp(8), dp(14), dp(8));   // the chosen one steps forward
++            tabButtons[i].setTextColor(chosen ? 0xFF14110A : Color.WHITE);
 +            tabButtons[i].setSelected(i == index);
 +        }
 +    }
@@ -996,7 +1046,7 @@ index 3d17422..cc60d05 100644
      private boolean installingData;
      private String dataError;
  
-@@ -198,7 +368,7 @@ public final class LauncherActivity extends Activity {
+@@ -198,7 +369,7 @@ public final class LauncherActivity extends Activity {
              } catch (Exception e) {
                  dataError = String.valueOf(e.getMessage());
              }
@@ -1005,7 +1055,7 @@ index 3d17422..cc60d05 100644
          }, "bundled-data").start();
          return true;
      }
-@@ -207,6 +377,7 @@ public final class LauncherActivity extends Activity {
+@@ -207,6 +378,7 @@ public final class LauncherActivity extends Activity {
          boolean allowed = allowed();
          File root = gameRoot();
          if (allowed && installBundledData(root)) {
@@ -1013,7 +1063,7 @@ index 3d17422..cc60d05 100644
              checksList.removeAllViews();
              play.setEnabled(false);
              play.setAlpha(.45f);
-@@ -223,6 +394,8 @@ public final class LauncherActivity extends Activity {
+@@ -223,6 +395,8 @@ public final class LauncherActivity extends Activity {
          boolean language = allowed && !languages().isEmpty();
          if (exe && !language) addCheck(tr("Falta LANGUAGES/<idioma>.bin"), false, true);
          boolean ready = exe && language;
@@ -1022,7 +1072,7 @@ index 3d17422..cc60d05 100644
          if (allowed && !root.isDirectory()) root.mkdirs();  // Show the player where the files go.
          String nested = allowed && !exe ? nestedGameFolder(root) : null;
          status.setText(!allowed ? tr("Permite el acceso a archivos para leer memoria interna/nfsmw.")
-@@ -233,10 +406,16 @@ public final class LauncherActivity extends Activity {
+@@ -233,10 +407,16 @@ public final class LauncherActivity extends Activity {
          play.setAlpha(ready ? 1f : .45f);
          access.setVisibility(allowed ? View.GONE : View.VISIBLE);
          refreshOptions();
@@ -1039,7 +1089,7 @@ index 3d17422..cc60d05 100644
          GpuDrivers.Driver driver = GpuDrivers.selected(this);
          // Custom drivers (libadrenotools) exist only in the 64-bit build.
          if (android.os.Process.is64Bit())
-@@ -245,7 +424,8 @@ public final class LauncherActivity extends Activity {
+@@ -245,7 +425,8 @@ public final class LauncherActivity extends Activity {
          optionsList.addView(optionRow(tr("Idioma del launcher"), Lang.name(this), this::showLanguagePicker));
          optionsList.addView(optionRow(tr("Idioma del juego"), languageLabel(), this::chooseLanguage));
          for (GameOptions.Option option : GameOptions.ALL)
@@ -1049,7 +1099,16 @@ index 3d17422..cc60d05 100644
          optionsList.addView(optionRow(tr("Servidor online"), GameOptions.onlineServer(this), this::chooseOnlineServer));
          optionsList.addView(optionRow(tr("Restablecer caché gráfica"), tr("Regenerar shaders"), () -> GraphicsCache.prompt(this)));
      }
-@@ -351,6 +531,62 @@ public final class LauncherActivity extends Activity {
+@@ -289,7 +470,7 @@ public final class LauncherActivity extends Activity {
+             flag.setPadding(dp(10), dp(10), dp(10), dp(10));
+             GradientDrawable bg = new GradientDrawable();
+             boolean current = Lang.chosen(this) && Lang.code(this).equals(choice[0]);
+-            bg.setColor(current ? 0x44FF7A1A : 0x16FFFFFF);
++            bg.setColor(current ? 0x44F2B21B : 0x16FFFFFF);
+             bg.setStroke(dp(current ? 2 : 1), current ? ACCENT : 0x44FFFFFF);
+             bg.setCornerRadius(dp(14));
+             flag.setBackground(bg);
+@@ -351,6 +532,62 @@ public final class LauncherActivity extends Activity {
          new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(tr(option.title))
                  .setSingleChoiceItems(Lang.t(this, option.labels), checked, (dialog, which) -> {
                      GameOptions.set(this, option.key, option.values[which]);
@@ -1112,7 +1171,7 @@ index 3d17422..cc60d05 100644
                      dialog.dismiss(); refreshOptions();
                  }).setNegativeButton(tr("Cancelar"), null).show();
      }
-@@ -467,11 +703,16 @@ public final class LauncherActivity extends Activity {
+@@ -467,11 +704,16 @@ public final class LauncherActivity extends Activity {
  
      @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
          super.onActivityResult(requestCode, resultCode, data);
@@ -1130,24 +1189,84 @@ index 3d17422..cc60d05 100644
              status.setText(tr("Importando driver Vulkan…"));
              worker.execute(() -> {
                  try {
-@@ -600,7 +841,7 @@ public final class LauncherActivity extends Activity {
+@@ -578,11 +820,8 @@ public final class LauncherActivity extends Activity {
+     private View optionRow(String title, String value, Runnable onClick) {
+         LinearLayout row = new LinearLayout(this);
+         row.setGravity(Gravity.CENTER_VERTICAL);
+-        row.setPadding(dp(12), dp(8), dp(12), dp(8));
+-        GradientDrawable bg = new GradientDrawable();
+-        bg.setColor(0x16FF7A1A);
+-        bg.setCornerRadius(dp(10));
+-        row.setBackground(bg);
++        row.setPadding(dp(20), dp(8), dp(16), dp(8));
++        row.setBackground(new SlantDrawable(0x26FFFFFF, ACCENT, dp(8), dp(2)));
+         row.setClickable(true);
+         row.setOnClickListener(v -> onClick.run());
+         row.addView(label(title, 14, Color.WHITE, false), new LinearLayout.LayoutParams(0, -2, 1f));
+@@ -595,36 +834,37 @@ public final class LauncherActivity extends Activity {
+         return row;
+     }
+ 
++    private android.graphics.drawable.Drawable panel() {
++        return new SlantDrawable(0xD90C0C0A, ACCENT, dp(14), dp(3));
++    }
++
+     private LinearLayout card() {
+         LinearLayout card = new LinearLayout(this);
          card.setOrientation(LinearLayout.VERTICAL);
-         card.setPadding(dp(16), dp(12), dp(16), dp(12));
-         GradientDrawable bg = new GradientDrawable();
+-        card.setPadding(dp(16), dp(12), dp(16), dp(12));
+-        GradientDrawable bg = new GradientDrawable();
 -        bg.setColor(0xCC1C0D08);
-+        bg.setColor(0xD9110A10);   // lets the backdrop show through a little
-         bg.setCornerRadius(dp(16));
-         bg.setStroke(dp(1), 0x44FF7A1A);
-         card.setBackground(bg);
+-        bg.setCornerRadius(dp(16));
+-        bg.setStroke(dp(1), 0x44FF7A1A);
+-        card.setBackground(bg);
++        card.setBackground(panel());
++        card.setPadding(dp(30), dp(12), dp(22), dp(12));
+         return card;
+     }
+ 
+     private Button actionButton(String text, boolean primary) {
+         Button b = new Button(this);
+         b.setText(text);
+-        b.setAllCaps(false);
+-        b.setTextColor(primary ? 0xFF1F0802 : Color.WHITE);
+-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, primary ? 22 : 15);
+-        b.setTypeface(Typeface.DEFAULT_BOLD);
+-        b.setLetterSpacing(primary ? .12f : 0f);
+-        GradientDrawable bg = primary
+-                ? new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0xFFFFB13D, 0xFFE3261B})
+-                : new GradientDrawable();
+-        if (!primary) { bg.setColor(0x22FFFFFF); bg.setStroke(dp(1), 0x55FFFFFF); }
+-        bg.setCornerRadius(dp(14));
+-        b.setBackground(bg);
++        b.setAllCaps(true);
++        b.setTextColor(primary ? 0xFF14110A : Color.WHITE);
++        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, primary ? 26 : 15);
++        racing(b);
++        b.setLetterSpacing(primary ? .14f : 0f);
++        b.setBackground(new SlantDrawable(primary ? ACCENT : 0x99000000, primary ? Color.WHITE : ACCENT, dp(16), dp(5)));
+         b.setStateListAnimator(null);
+         return b;
+     }
+ 
++    /** The menu's lettering: condensed, heavy and leaning. */
++    private <T extends TextView> T racing(T view) {
++        view.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC));
++        return view;
++    }
++
+     private TextView label(String text, int sp, int color, boolean bold) {
+         if (text == null) text = "";
+         TextView t = new TextView(this);
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java b/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java
-index d995b3a..1e39634 100644
+index d995b3a..f555934 100644
 --- a/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/RacingControlsView.java
 @@ -37,6 +37,7 @@ final class RacingControlsView extends View {
      private final Runnable textInput;
      private final Runnable openOptions;   // the activity's options menu (GameMenu)
      private String style;
-+    private static final int SIM_RING=0xCCFF7A1A;   // the SimGamelabs layout's orange outline
++    private static final int SIM_RING=0xCCF2B21B;   // the SimGamelabs layout's amber outline
      private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
      private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
      private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1195,6 +1314,56 @@ index d995b3a..1e39634 100644
          if(!racing||style.equals("classic")||c.icon.length()!=1)return 0;
          if(c.scan==0x39)return style.equals("xbox")?0xff74df8e:0xff80b8ff;
          if(c.scan==0x38)return 0xffff7f86;
+diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/SlantDrawable.java b/android/app/src/main/java/com/nfsmw/androidevolved/SlantDrawable.java
+new file mode 100644
+index 0000000..61054db
+--- /dev/null
++++ b/android/app/src/main/java/com/nfsmw/androidevolved/SlantDrawable.java
+@@ -0,0 +1,44 @@
++package com.nfsmw.androidevolved;
++
++import android.graphics.Canvas;
++import android.graphics.ColorFilter;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.graphics.PixelFormat;
++import android.graphics.drawable.Drawable;
++
++/** The menu's racing shape: a bar leaning forward, with an optional stripe down its left edge. */
++final class SlantDrawable extends Drawable {
++    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
++    private final Path path = new Path();
++    private final int fill, stripe;
++    private final float lean, stripeWidth;
++
++    /** lean and stripeWidth in pixels; a stripe colour of 0 draws none. */
++    SlantDrawable(int fill, int stripe, float lean, float stripeWidth) {
++        this.fill = fill; this.stripe = stripe; this.lean = lean; this.stripeWidth = stripeWidth;
++    }
++
++    @Override public void draw(Canvas canvas) {
++        android.graphics.Rect b = getBounds();
++        float slant = Math.min(lean, b.width() / 4f);
++        shape(b.left, b.right, b.top, b.bottom, slant);
++        paint.setColor(fill);
++        canvas.drawPath(path, paint);
++        if (stripe != 0) {
++            shape(b.left, b.left + slant + stripeWidth, b.top, b.bottom, slant);
++            paint.setColor(stripe);
++            canvas.drawPath(path, paint);
++        }
++    }
++
++    private void shape(float left, float right, float top, float bottom, float slant) {
++        path.reset();
++        path.moveTo(left + slant, top); path.lineTo(right, top);
++        path.lineTo(right - slant, bottom); path.lineTo(left, bottom); path.close();
++    }
++
++    @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
++    @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); }
++    @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
++}
 diff --git a/android/app/src/main/res/drawable/simgamelabs_bg.xml b/android/app/src/main/res/drawable/simgamelabs_bg.xml
 new file mode 100644
 index 0000000..8afd52d
