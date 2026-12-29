@@ -127,9 +127,12 @@ try:
         adb("shell", "am", "force-stop", PKG)
         adb("shell", "am", "start", "-n", f"{PKG}/{NS}.LauncherActivity")
         time.sleep(7)
-        tap("PLAY")
-        if "Menu preview" not in ui():
-            tap("PLAY")   # the first match was the tab, this one the button
+        # "PLAY" is on the tab and on the button below it: the button comes last.
+        found = re.findall(r'text="PLAY"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', ui())
+        assert len(found) == 2, found
+        x1, y1, x2, y2 = map(int, found[-1])
+        adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+        time.sleep(2)
         assert "Menu preview" in ui()
         shot("6-menu-apk-play")
 finally:
