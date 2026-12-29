@@ -306,10 +306,10 @@ index f5aac64..8773a7b 100644
          tiltSensitivity=options.getFloat("tilt.sensitivity",1);
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/GameArt.java b/android/app/src/main/java/com/nfsmw/androidevolved/GameArt.java
 new file mode 100644
-index 0000000..c6b22d8
+index 0000000..114eabc
 --- /dev/null
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/GameArt.java
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,76 @@
 +package com.nfsmw.androidevolved;
 +
 +import android.content.Context;
@@ -320,7 +320,8 @@ index 0000000..c6b22d8
 +
 +/**
 + * Pictures from the player's own files. In the game folder, sim_icon.png (or .jpg) replaces the logo and
-+ * sim_background.jpg (or .png) the backdrop; otherwise the icon inside Speed.exe and the picture picked in Settings.
++ * sim_background.jpg (or .png) the backdrop. The same two names among the APK's assets (put there by
++ * setup.ps1 from the builder's own pictures) come next; otherwise the icon inside Speed.exe.
 + */
 +final class GameArt {
 +    private GameArt() {}
@@ -332,6 +333,8 @@ index 0000000..c6b22d8
 +            Bitmap picture = decode(context, own);
 +            if (picture != null) return picture;
 +        }
++        Bitmap built = asset(context, "sim_icon.png");
++        if (built != null) return built;
 +        for (String name : new String[] {"Speed.exe", "speed.exe"}) {
 +            File exe = new File(root, name);
 +            if (!exe.isFile() || !exe.canRead()) continue;
@@ -348,7 +351,14 @@ index 0000000..c6b22d8
 +        Bitmap picked = decode(context, backgroundFile(context));   // chosen in Settings: wins
 +        if (picked != null) return picked;
 +        File own = first(root(), "sim_background.jpg", "sim_background.png");
-+        return own == null ? null : decode(context, own);
++        Bitmap found = own == null ? null : decode(context, own);
++        return found != null ? found : asset(context, "sim_background.jpg");
++    }
++
++    /** A picture built into this APK; null when the builder added none. */
++    private static Bitmap asset(Context context, String name) {
++        try (java.io.InputStream in = context.getAssets().open(name)) { return BitmapFactory.decodeStream(in); }
++        catch (java.io.IOException none) { return null; }
 +    }
 +
 +    private static File root() { return new File(Environment.getExternalStorageDirectory(), "nfsmw"); }
@@ -617,7 +627,7 @@ index 0000000..5b78f38
 +    }
 +}
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
-index 3d17422..34f8749 100644
+index 3d17422..cc60d05 100644
 --- a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
 @@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
@@ -678,7 +688,7 @@ index 3d17422..34f8749 100644
          refresh();
          Diagnostics.acknowledgeCrashes(this);
      }
-@@ -104,78 +95,255 @@ public final class LauncherActivity extends Activity {
+@@ -104,78 +95,257 @@ public final class LauncherActivity extends Activity {
  
      // ---- Screen ------------------------------------------------------------------------------------------
  
@@ -838,6 +848,8 @@ index 3d17422..34f8749 100644
 +        box.addView(card, new LinearLayout.LayoutParams(dp(460), -2));
 +        ImageView logo = new ImageView(this);
 +        logo.setImageResource(R.mipmap.ic_launcher);
++        android.graphics.Bitmap own = GameArt.icon(this);
++        if (own != null) logo.setImageBitmap(own);
 +        card.addView(logo, new LinearLayout.LayoutParams(dp(64), dp(64)));
 +        TextView title = label("Select your game folder", 21, Color.WHITE, true);
 +        title.setPadding(0, dp(8), 0, dp(4));
@@ -984,7 +996,7 @@ index 3d17422..34f8749 100644
      private boolean installingData;
      private String dataError;
  
-@@ -198,7 +366,7 @@ public final class LauncherActivity extends Activity {
+@@ -198,7 +368,7 @@ public final class LauncherActivity extends Activity {
              } catch (Exception e) {
                  dataError = String.valueOf(e.getMessage());
              }
@@ -993,7 +1005,7 @@ index 3d17422..34f8749 100644
          }, "bundled-data").start();
          return true;
      }
-@@ -207,6 +375,7 @@ public final class LauncherActivity extends Activity {
+@@ -207,6 +377,7 @@ public final class LauncherActivity extends Activity {
          boolean allowed = allowed();
          File root = gameRoot();
          if (allowed && installBundledData(root)) {
@@ -1001,7 +1013,7 @@ index 3d17422..34f8749 100644
              checksList.removeAllViews();
              play.setEnabled(false);
              play.setAlpha(.45f);
-@@ -223,6 +392,8 @@ public final class LauncherActivity extends Activity {
+@@ -223,6 +394,8 @@ public final class LauncherActivity extends Activity {
          boolean language = allowed && !languages().isEmpty();
          if (exe && !language) addCheck(tr("Falta LANGUAGES/<idioma>.bin"), false, true);
          boolean ready = exe && language;
@@ -1010,7 +1022,7 @@ index 3d17422..34f8749 100644
          if (allowed && !root.isDirectory()) root.mkdirs();  // Show the player where the files go.
          String nested = allowed && !exe ? nestedGameFolder(root) : null;
          status.setText(!allowed ? tr("Permite el acceso a archivos para leer memoria interna/nfsmw.")
-@@ -233,10 +404,16 @@ public final class LauncherActivity extends Activity {
+@@ -233,10 +406,16 @@ public final class LauncherActivity extends Activity {
          play.setAlpha(ready ? 1f : .45f);
          access.setVisibility(allowed ? View.GONE : View.VISIBLE);
          refreshOptions();
@@ -1027,7 +1039,7 @@ index 3d17422..34f8749 100644
          GpuDrivers.Driver driver = GpuDrivers.selected(this);
          // Custom drivers (libadrenotools) exist only in the 64-bit build.
          if (android.os.Process.is64Bit())
-@@ -245,7 +422,8 @@ public final class LauncherActivity extends Activity {
+@@ -245,7 +424,8 @@ public final class LauncherActivity extends Activity {
          optionsList.addView(optionRow(tr("Idioma del launcher"), Lang.name(this), this::showLanguagePicker));
          optionsList.addView(optionRow(tr("Idioma del juego"), languageLabel(), this::chooseLanguage));
          for (GameOptions.Option option : GameOptions.ALL)
@@ -1037,7 +1049,7 @@ index 3d17422..34f8749 100644
          optionsList.addView(optionRow(tr("Servidor online"), GameOptions.onlineServer(this), this::chooseOnlineServer));
          optionsList.addView(optionRow(tr("Restablecer caché gráfica"), tr("Regenerar shaders"), () -> GraphicsCache.prompt(this)));
      }
-@@ -351,6 +529,62 @@ public final class LauncherActivity extends Activity {
+@@ -351,6 +531,62 @@ public final class LauncherActivity extends Activity {
          new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(tr(option.title))
                  .setSingleChoiceItems(Lang.t(this, option.labels), checked, (dialog, which) -> {
                      GameOptions.set(this, option.key, option.values[which]);
@@ -1100,7 +1112,7 @@ index 3d17422..34f8749 100644
                      dialog.dismiss(); refreshOptions();
                  }).setNegativeButton(tr("Cancelar"), null).show();
      }
-@@ -467,11 +701,16 @@ public final class LauncherActivity extends Activity {
+@@ -467,11 +703,16 @@ public final class LauncherActivity extends Activity {
  
      @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
          super.onActivityResult(requestCode, resultCode, data);
@@ -1118,7 +1130,7 @@ index 3d17422..34f8749 100644
              status.setText(tr("Importando driver Vulkan…"));
              worker.execute(() -> {
                  try {
-@@ -600,7 +839,7 @@ public final class LauncherActivity extends Activity {
+@@ -600,7 +841,7 @@ public final class LauncherActivity extends Activity {
          card.setOrientation(LinearLayout.VERTICAL);
          card.setPadding(dp(16), dp(12), dp(16), dp(12));
          GradientDrawable bg = new GradientDrawable();

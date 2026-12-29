@@ -32,6 +32,8 @@ You need [Git](https://git-scm.com/download/win), 13 GB free, your own PC copy o
 [upstream releases](https://github.com/gangg111/nfsmw-android/releases).
 
 1. Download this repository (Code, Download ZIP) and extract it.
+   Optional: put your own `sim_icon.png` (square) and `sim_background.jpg` in that folder. They become
+   the home screen icon, logo and background of your APK. They are not part of this repository.
 2. In PowerShell, inside the extracted folder:
 
        powershell -ExecutionPolicy Bypass -File .\setup.ps1
