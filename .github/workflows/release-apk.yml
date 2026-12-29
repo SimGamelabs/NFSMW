@@ -1,0 +1,38 @@
+# Attaches a menu preview APK to a release: the launcher only, no game code and no game files.
+name: release-apk
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag
+        required: true
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Source of the release
+        run: |
+          git checkout -q "refs/tags/$TAG" -- patches setup.ps1
+          pwsh ./setup.ps1 -Dir nfs-src
+          python3 ci/prepare.py nfs-src --menu-apk
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build and attach
+        run: |
+          (cd nfs-src/android && bash gradlew --no-daemon assembleDebug)
+          apk="SimGamelabs-NFSMW-menu-preview-$TAG.apk"
+          cp nfs-src/android/app/build/outputs/apk/debug/app-debug.apk "$apk"
+          gh release upload "$TAG" "$apk" --clobber

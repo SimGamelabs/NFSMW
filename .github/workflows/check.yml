@@ -15,9 +15,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Upstream source with the patch (setup.ps1, with stand-in pictures)
         run: |
-          python3 ci/pictures.py
           pwsh ./setup.ps1 -Dir nfs-src
-          python3 ci/prepare.py nfs-src
+          python3 ci/prepare.py nfs-src --menu-apk
+          mkdir -p nfs-src/android/app/src/debug/java/com/nfsmw/androidevolved
+          cp ci/Preview.java nfs-src/android/app/src/debug/java/com/nfsmw/androidevolved/PreviewActivity.java
+          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name=".PreviewActivity" android:exported="true" android:screenOrientation="sensorLandscape"/></application></manifest>' > nfs-src/android/app/src/debug/AndroidManifest.xml
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -37,6 +39,9 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
           script: python3 ci/screens.py
+        env:
+          DOCS: "1"
+          PKG: com.nfsmw.androidevolved.pl.menupreview
       - uses: actions/upload-artifact@v4
         if: always()
         with:
