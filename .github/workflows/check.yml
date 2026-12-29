@@ -1,4 +1,4 @@
-# Applies the patch to the pinned upstream commit, compiles the Java app without the game code
+# Runs setup.ps1 (patch on the pinned upstream commit), compiles the Java app without the game code
 # and takes screenshots of the menu on an emulator. It does not build or run the game.
 name: check
 on:
@@ -13,12 +13,10 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Upstream source with the patch
+      - name: Upstream source with the patch (setup.ps1, with stand-in pictures)
         run: |
-          commit=$(grep -o '[0-9a-f]\{40\}' setup.ps1)
-          git clone -q -c core.autocrlf=false https://github.com/gangg111/nfsmw-android.git nfs-src
-          git -C nfs-src checkout -q "$commit"
-          git -C nfs-src apply "$PWD/patches/simgamelabs.patch"
+          python3 ci/pictures.py
+          pwsh ./setup.ps1 -Dir nfs-src
           python3 ci/prepare.py nfs-src
       - uses: actions/setup-java@v4
         with:
