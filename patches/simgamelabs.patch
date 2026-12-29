@@ -306,10 +306,10 @@ index f5aac64..8773a7b 100644
          tiltSensitivity=options.getFloat("tilt.sensitivity",1);
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/GameArt.java b/android/app/src/main/java/com/nfsmw/androidevolved/GameArt.java
 new file mode 100644
-index 0000000..f43f3ab
+index 0000000..c6b22d8
 --- /dev/null
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/GameArt.java
-@@ -0,0 +1,46 @@
+@@ -0,0 +1,66 @@
 +package com.nfsmw.androidevolved;
 +
 +import android.content.Context;
@@ -318,13 +318,20 @@ index 0000000..f43f3ab
 +import android.os.Environment;
 +import java.io.File;
 +
-+/** Pictures from the player's own files: the game's icon and the background they picked. */
++/**
++ * Pictures from the player's own files. In the game folder, sim_icon.png (or .jpg) replaces the logo and
++ * sim_background.jpg (or .png) the backdrop; otherwise the icon inside Speed.exe and the picture picked in Settings.
++ */
 +final class GameArt {
 +    private GameArt() {}
 +
 +    /** The icon inside the player's Speed.exe; null before the files are there. */
-+    static Bitmap icon() {
-+        File root = new File(Environment.getExternalStorageDirectory(), "nfsmw");
++    static Bitmap icon(Context context) {
++        File root = root(), own = first(root, "sim_icon.png", "sim_icon.jpg");
++        if (own != null) {
++            Bitmap picture = decode(context, own);
++            if (picture != null) return picture;
++        }
 +        for (String name : new String[] {"Speed.exe", "speed.exe"}) {
 +            File exe = new File(root, name);
 +            if (!exe.isFile() || !exe.canRead()) continue;
@@ -338,7 +345,20 @@ index 0000000..f43f3ab
 +
 +    /** The picked picture, scaled down to about the screen's size; null if none or unreadable. */
 +    static Bitmap background(Context context) {
-+        return decode(context, backgroundFile(context));
++        Bitmap picked = decode(context, backgroundFile(context));   // chosen in Settings: wins
++        if (picked != null) return picked;
++        File own = first(root(), "sim_background.jpg", "sim_background.png");
++        return own == null ? null : decode(context, own);
++    }
++
++    private static File root() { return new File(Environment.getExternalStorageDirectory(), "nfsmw"); }
++
++    private static File first(File folder, String... names) {
++        for (String name : names) {
++            File file = new File(folder, name);
++            if (file.isFile() && file.canRead()) return file;
++        }
++        return null;
 +    }
 +
 +    static Bitmap decode(Context context, File file) {
@@ -513,7 +533,7 @@ index 6cc6bef..347a758 100644
      /** EA Nation replacement server: the game's *.ea.com hosts resolve to this name or IPv4 address. */
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/IntroView.java b/android/app/src/main/java/com/nfsmw/androidevolved/IntroView.java
 new file mode 100644
-index 0000000..5d35385
+index 0000000..5b78f38
 --- /dev/null
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/IntroView.java
 @@ -0,0 +1,79 @@
@@ -534,7 +554,7 @@ index 0000000..5d35385
 +    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 +    private final long start = SystemClock.uptimeMillis();
 +    private boolean done;
-+    private final android.graphics.Bitmap gameIcon = GameArt.icon();   // null on the first start
++    private final android.graphics.Bitmap gameIcon = GameArt.icon(getContext());   // null on the first start
 +
 +    IntroView(Context context) {
 +        super(context);
@@ -597,7 +617,7 @@ index 0000000..5d35385
 +    }
 +}
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
-index 3d17422..f5e1ae2 100644
+index 3d17422..34f8749 100644
 --- a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
 @@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
@@ -876,7 +896,7 @@ index 3d17422..f5e1ae2 100644
 +        }
 +        try {
 +            GameFolder.move(game, gameRoot());
-+            refresh();
++            rebuild();   // the folder may bring its own backdrop
 +        } catch (java.io.IOException error) {
 +            setupError.setText(error.getMessage());
 +        }
@@ -995,7 +1015,7 @@ index 3d17422..f5e1ae2 100644
          access.setVisibility(allowed ? View.GONE : View.VISIBLE);
          refreshOptions();
 +        refreshControls();
-+        android.graphics.Bitmap icon = allowed ? GameArt.icon() : null;   // the game's own, once it is there
++        android.graphics.Bitmap icon = allowed ? GameArt.icon(this) : null;   // the game's own, once it is there
 +        if (icon != null) logo.setImageBitmap(icon);
      }
  

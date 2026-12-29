@@ -22,6 +22,13 @@ def ui():
     return adb("shell", "cat", "/sdcard/ui.xml")
 
 
+def picture(w, h, colour):
+    """A plain BMP; Android decodes by content, so the file name may say .png or .jpg."""
+    rows = bytes(colour[::-1]) * w
+    rows = (rows + bytes(-len(rows) % 4)) * h
+    return b"BM" + struct.pack("<IHHIIiiHHIIiiII", 54 + len(rows), 0, 0, 54, 40, w, h, 1, 24, 0, len(rows), 0, 0, 0, 0) + rows
+
+
 def tap(text):
     for _ in range(5):
         screen = ui()
@@ -58,6 +65,12 @@ try:
         exe = os.path.join(temp, "Speed.exe")
         open(exe, "wb").write(mkpe.build())
         adb("push", exe, "/sdcard/MyNFS/Speed.exe")
+        # The player's own logo and backdrop, travelling inside the game folder: plain red and plain purple.
+        for name, content in [("sim_icon.png", picture(64, 64, (220, 20, 30))),
+                              ("sim_background.jpg", picture(320, 180, (110, 40, 160)))]:
+            path = os.path.join(temp, name)
+            open(path, "wb").write(content)
+            adb("push", path, f"/sdcard/MyNFS/{name}")
     tap("SELECT GAME FOLDER")
     time.sleep(3)
     shot("1b-picker")
