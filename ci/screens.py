@@ -3,8 +3,9 @@ import os, re, struct, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mkpe
 
-PKG = "com.nfsmw.androidevolved.pl"
+PKG = os.environ.get("PKG", "com.nfsmw.androidevolved.pl")
 NS = "com.nfsmw.androidevolved"
+DOCS = os.environ.get("DOCS") == "1"
 
 
 def adb(*args, binary=False):
@@ -60,17 +61,20 @@ try:
     for folder in ["GLOBAL", "TRACKS", "CARS", "FRONTEND", "LANGUAGES"]:
         adb("shell", "mkdir", "-p", f"/sdcard/MyNFS/{folder}")
     adb("shell", "touch", "/sdcard/MyNFS/LANGUAGES/English.bin")
-    # Speed.exe stand-in with one icon of our own (a green square), to see that the app shows the exe's icon.
-    with tempfile.TemporaryDirectory() as temp:
-        exe = os.path.join(temp, "Speed.exe")
-        open(exe, "wb").write(mkpe.build())
-        adb("push", exe, "/sdcard/MyNFS/Speed.exe")
-        # The player's own logo and backdrop, travelling inside the game folder: plain red and plain purple.
-        for name, content in [("sim_icon.png", picture(64, 64, (220, 20, 30))),
-                              ("sim_background.jpg", picture(320, 180, (110, 40, 160)))]:
-            path = os.path.join(temp, name)
-            open(path, "wb").write(content)
-            adb("push", path, f"/sdcard/MyNFS/{name}")
+    if DOCS:
+        adb("shell", "touch", "/sdcard/MyNFS/Speed.exe")
+    else:
+        # Speed.exe stand-in with one icon of our own (a green square), to see that the app shows the exe's icon.
+        with tempfile.TemporaryDirectory() as temp:
+            exe = os.path.join(temp, "Speed.exe")
+            open(exe, "wb").write(mkpe.build())
+            adb("push", exe, "/sdcard/MyNFS/Speed.exe")
+            # The player's own logo and backdrop, travelling inside the game folder: plain red and plain purple.
+            for name, content in [("sim_icon.png", picture(64, 64, (220, 20, 30))),
+                                  ("sim_background.jpg", picture(320, 180, (110, 40, 160)))]:
+                path = os.path.join(temp, name)
+                open(path, "wb").write(content)
+                adb("push", path, f"/sdcard/MyNFS/{name}")
     tap("SELECT GAME FOLDER")
     time.sleep(3)
     shot("1b-picker")
@@ -87,25 +91,26 @@ try:
     time.sleep(7)
     assert "Select your game folder" not in ui()
     shot("1d-second-start")
-    # A picked background (put where the picker would save it): a plain blue-to-orange picture.
-    w, h = 320, 180
-    rows = b"".join(bytes((200 - 200 * x // w, 90, 40 + 200 * x // w)) * 1 for _ in range(h) for x in range(w))
-    bmp = b"BM" + struct.pack("<IHHIIiiHHIIiiII", 54 + len(rows), 0, 0, 54, 40, w, h, 1, 24, 0, len(rows), 0, 0, 0, 0) + rows
-    with tempfile.TemporaryDirectory() as temp:
-        path = os.path.join(temp, "bg.bmp")
-        open(path, "wb").write(bmp)
-        adb("push", path, "/data/local/tmp/bg.bmp")
-    adb("shell", "run-as", PKG, "cp", "/data/local/tmp/bg.bmp", "files/background.img")
-    adb("shell", "am", "force-stop", PKG)
-    adb("shell", "am", "start", "-n", f"{PKG}/{NS}.LauncherActivity")
-    time.sleep(7)
-    shot("1e-own-background")
-    tap("SETTINGS")
-    tap("Background picture")
-    shot("1f-background-dialog")
-    tap("Default")
-    assert "Default" in ui()
-    tap("PLAY")
+    if not DOCS:
+        # A picked background (put where the picker would save it): a plain blue-to-orange picture.
+        w, h = 320, 180
+        rows = b"".join(bytes((200 - 200 * x // w, 90, 40 + 200 * x // w)) * 1 for _ in range(h) for x in range(w))
+        bmp = b"BM" + struct.pack("<IHHIIiiHHIIiiII", 54 + len(rows), 0, 0, 54, 40, w, h, 1, 24, 0, len(rows), 0, 0, 0, 0) + rows
+        with tempfile.TemporaryDirectory() as temp:
+            path = os.path.join(temp, "bg.bmp")
+            open(path, "wb").write(bmp)
+            adb("push", path, "/data/local/tmp/bg.bmp")
+        adb("shell", "run-as", PKG, "cp", "/data/local/tmp/bg.bmp", "files/background.img")
+        adb("shell", "am", "force-stop", PKG)
+        adb("shell", "am", "start", "-n", f"{PKG}/{NS}.LauncherActivity")
+        time.sleep(7)
+        shot("1e-own-background")
+        tap("SETTINGS")
+        tap("Background picture")
+        shot("1f-background-dialog")
+        tap("Default")
+        assert "Default" in ui()
+        tap("PLAY")
     for number, tab in enumerate(["SETTINGS", "CONTROLS", "CREDITS"], 2):
         tap(tab)
         shot(f"{number}-{tab.lower()}")
@@ -118,6 +123,15 @@ try:
     adb("shell", "am", "start", "-n", f"{PKG}/{NS}.PreviewActivity")
     time.sleep(4)
     shot("5-touch-layout")
+    if DOCS:   # the release's menu APK: PLAY must say there is no game, not crash
+        adb("shell", "am", "force-stop", PKG)
+        adb("shell", "am", "start", "-n", f"{PKG}/{NS}.LauncherActivity")
+        time.sleep(7)
+        tap("PLAY")
+        if "Menu preview" not in ui():
+            tap("PLAY")   # the first match was the tab, this one the button
+        assert "Menu preview" in ui()
+        shot("6-menu-apk-play")
 finally:
     log = adb("logcat", "-d")
     open("shots/logcat.txt", "w", encoding="utf-8").write(log)
