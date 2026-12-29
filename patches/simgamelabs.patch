@@ -1,6 +1,6 @@
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/BackgroundView.java b/android/app/src/main/java/com/nfsmw/androidevolved/BackgroundView.java
 new file mode 100644
-index 0000000..62b6b67
+index 0000000..35cb2d5
 --- /dev/null
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/BackgroundView.java
 @@ -0,0 +1,130 @@
@@ -87,7 +87,7 @@ index 0000000..62b6b67
 +            float ya = horizon + (h - horizon) * a, yb = horizon + (h - horizon) * b;
 +            quad(canvas, xa - w * 0.008f * a, ya, xa + w * 0.008f * a, ya, xb + w * 0.008f * b, yb, xb - w * 0.008f * b, yb);
 +        }
-+        car(canvas, w * 0.74f, h * 0.90f, h * 0.62f);
++        car(canvas, w * 0.74f, h * 0.75f, h * 0.60f);
 +    }
 +
 +    /** A sports car seen from behind, centred on x with its tyres on ground, width wide. */
@@ -672,7 +672,7 @@ index 0000000..5b78f38
 +    }
 +}
 diff --git a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
-index 3d17422..a12d8c5 100644
+index 3d17422..386bed9 100644
 --- a/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
 +++ b/android/app/src/main/java/com/nfsmw/androidevolved/LauncherActivity.java
 @@ -36,9 +36,9 @@ import java.util.concurrent.Executors;
@@ -835,7 +835,7 @@ index 3d17422..a12d8c5 100644
 -        playParams.topMargin = dp(8);
 -        left.addView(play, playParams);
 -
-+        playParams.topMargin = dp(86);
++        playParams.topMargin = dp(128);
 +        playPage.addView(play, playParams);
          access = actionButton(tr("Permitir acceso a memoria interna/nfsmw"), false);
          access.setOnClickListener(view -> requestAccess());
