@@ -10,6 +10,7 @@ This repository holds only a patch and a setup script. It contains no game files
 - SimGamelabs intro (tap to skip), new logo and a drawn night-city background
 - Uses the game's own icon, read on the phone from your `Speed.exe`, and lets you pick a background
   picture (for example a screenshot from your game) in Settings. No game art is in this repository
+- Your own logo and background: put `sim_icon.png` and `sim_background.jpg` in your game folder
 - First start: "Select your game folder". The picked folder is moved to `nfsmw` (a rename, no copy) and
   the screen does not come back while the files are there
 - Main menu with Play, Settings, Controls and Credits tabs, instead of starting the game directly
