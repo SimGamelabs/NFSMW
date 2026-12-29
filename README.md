@@ -22,7 +22,7 @@ SimGamelabs touch layout:
 ![Touch layout](docs/screenshots/touch-layout.png)
 
 ## What the patch changes
-- SimGamelabs intro (tap to skip), logo and a drawn night-city background
+- SimGamelabs intro (tap to skip), logo and a street-racing background (both drawn for this project)
 - First start: "Select your game folder". The picked folder is moved to `nfsmw` (a rename, no copy) and
   the screen does not come back while the files are there
 - Main menu with Play, Settings, Controls and Credits tabs, instead of starting the game directly
